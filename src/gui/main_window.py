@@ -62,11 +62,15 @@ TRANSLATIONS = {
 
         # Tabs
         "tab_assets": "📋 Asset List",
+        "tab_shopping": "🛒 Shopping List",
         "tab_markdown": "📝 Markdown",
         "tab_log": "📜 Log",
 
+        # Shopping list specific
+        "filter_only_need": "Only need-to-find",
+
         # Asset tree
-        "tree_headers": ["✅", "ID", "Type", "Role", "Priority", "Status", "Description", "Rationale", "Keywords", "Duration", "Sources", "Notes"],
+        "tree_headers": ["✅", "Start", "Type", "Layer", "Intent", "Status", "Description", "Why", "Keywords", "Dur.", "Sources", "Notes"],
         "filter_type": "Filter type:",
         "filter_status": "Status:",
         "filter_search": "Search:",
@@ -151,11 +155,15 @@ TRANSLATIONS = {
 
         # Tabs
         "tab_assets": "📋 Lista Asset",
+        "tab_shopping": "🛒 Lista della Spesa",
         "tab_markdown": "📝 Markdown",
         "tab_log": "📜 Log",
 
+        # Shopping list specific
+        "filter_only_need": "Solo da trovare",
+
         # Asset tree
-        "tree_headers": ["✅", "ID", "Tipo", "Ruolo", "Priorità", "Stato", "Descrizione", "Motivazione", "Parole chiave", "Durata", "Fonti", "Note"],
+        "tree_headers": ["✅", "Inizio", "Tipo", "Livello", "Intento", "Stato", "Descrizione", "Perché", "Parole chiave", "Durata", "Fonti", "Note"],
         "filter_type": "Filtro tipo:",
         "filter_status": "Stato:",
         "filter_search": "Cerca:",
@@ -512,64 +520,81 @@ class AssetTreeWidget(QTreeWidget):
 
         header = self.header()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(0, 40)
+        header.resizeSection(0, 36)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(1, 100)
+        header.resizeSection(1, 70)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(2, 80)
+        header.resizeSection(2, 85)
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(3, 80)
-        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(4, 80)
+        header.resizeSection(3, 65)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)   # Intent
         header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(5, 80)
-        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(7, QHeaderView.ResizeMode.Stretch)  # Rationale column
+        header.resizeSection(5, 85)
+        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)   # Description
+        header.setSectionResizeMode(7, QHeaderView.ResizeMode.Stretch)   # Why
         header.setSectionResizeMode(8, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(8, 150)
+        header.resizeSection(8, 140)
         header.setSectionResizeMode(9, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(9, 70)
+        header.resizeSection(9, 60)
         header.setSectionResizeMode(10, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(10, 150)
-        header.setSectionResizeMode(11, QHeaderView.ResizeMode.Stretch)
+        header.resizeSection(10, 140)
+        header.setSectionResizeMode(11, QHeaderView.ResizeMode.Stretch)  # Notes
 
     def set_language(self, lang: str):
         self.lang = lang
         headers = TRANSLATIONS[lang]["tree_headers"]
         self.setHeaderLabels(headers)
 
+    @staticmethod
+    def _value(value) -> str:
+        return value.value if hasattr(value, "value") else str(value)
+
+    @staticmethod
+    def _fmt_time(seconds: float) -> str:
+        seconds = max(0.0, float(seconds))
+        minutes = int(seconds // 60)
+        rest = seconds - minutes * 60
+        return f"{minutes:02d}:{rest:04.1f}"
+
     def populate(self, assets: list[Asset]):
         self.clear()
         for asset in assets:
             item = QTreeWidgetItem()
-            checkbox = "☑️" if asset.status == AssetStatus.HAVE else "☐"
+            asset_status = self._value(asset.status)
+            checkbox = "☑️" if asset_status == AssetStatus.HAVE.value else "☐"
             item.setText(0, checkbox)
-            item.setText(1, asset.id)
-            item.setText(2, asset.type.value)
-            item.setText(3, asset.role.value)
-            item.setText(4, asset.priority.value)
+            item.setText(1, self._fmt_time(asset.start))
+            item.setText(2, self._value(asset.type))
+            item.setText(3, asset.layer)
+            item.setText(4, asset.intent or asset.description)
             status_text = {
-                AssetStatus.HAVE: tr("status_have", self.lang),
-                AssetStatus.NEED: tr("status_need", self.lang),
-                AssetStatus.MISSING_DESC: tr("status_missing", self.lang),
-                AssetStatus.OPTIONAL: tr("status_optional", self.lang),
-            }.get(asset.status, "?")
+                AssetStatus.HAVE.value: tr("status_have", self.lang),
+                AssetStatus.NEED.value: tr("status_need", self.lang),
+                AssetStatus.MISSING_DESC.value: tr("status_missing", self.lang),
+                AssetStatus.OPTIONAL.value: tr("status_optional", self.lang),
+            }.get(asset_status, "?")
             item.setText(5, status_text)
             item.setText(6, asset.description)
-            item.setText(7, asset.rationale)  # Rationale column
+            item.setText(7, asset.rationale)
             item.setText(8, ", ".join(asset.keywords[:5]))
             item.setText(9, f"{asset.duration_est:.1f}s")
             item.setText(10, ", ".join(asset.suggested_sources[:3]))
             item.setText(11, asset.notes)
+            item.setToolTip(
+                4,
+                f"ID: {asset.id}\nRole: {self._value(asset.role)}\n"
+                f"Animation: {asset.animation}\nTransition: {asset.transition_in}\n"
+                f"Text: {asset.text_overlay or '—'}\nPriority: {self._value(asset.priority)}",
+            )
 
             # Color by status
-            if asset.status == AssetStatus.HAVE:
+            if asset_status == AssetStatus.HAVE.value:
                 for col in range(12):
                     item.setBackground(col, Qt.GlobalColor.green)
-            elif asset.status == AssetStatus.NEED:
+            elif asset_status == AssetStatus.NEED.value:
                 for col in range(12):
                     item.setBackground(col, Qt.GlobalColor.red)
-            elif asset.status == AssetStatus.MISSING_DESC:
+            elif asset_status == AssetStatus.MISSING_DESC.value:
                 for col in range(12):
                     item.setBackground(col, Qt.GlobalColor.yellow)
 
@@ -582,12 +607,16 @@ class AssetTreeWidget(QTreeWidget):
             asset: Asset = item.data(1, Qt.ItemDataRole.UserRole)
             show = True
 
-            if type_filter and asset.type.value != type_filter:
+            if type_filter and self._value(asset.type) != type_filter:
                 show = False
-            if status_filter and asset.status.value != status_filter:
+            if status_filter and self._value(asset.status) != status_filter:
                 show = False
             if search_text:
-                text = f"{asset.description} {asset.rationale} {' '.join(asset.keywords)} {asset.notes}".lower()
+                text = (
+                    f"{asset.description} {asset.rationale} {asset.intent} {asset.layer} "
+                    f"{asset.text_overlay or ''} {asset.animation} {asset.transition_in} "
+                    f"{' '.join(asset.keywords)} {asset.notes}"
+                ).lower()
                 if search_text.lower() not in text:
                     show = False
 
@@ -693,14 +722,16 @@ class MainWindow(QMainWindow):
         filter_layout.addWidget(QLabel(tr("filter_type", self.lang)))
         self.type_filter = QComboBox()
         self.type_filter.addItem(tr("filter_type", self.lang).replace(":", ""), "")
-        self.type_filter.addItems([t.value for t in AssetType])
+        for asset_type in AssetType:
+            self.type_filter.addItem(asset_type.value, asset_type.value)
         self.type_filter.currentTextChanged.connect(self._apply_filters)
         filter_layout.addWidget(self.type_filter)
 
         filter_layout.addWidget(QLabel(tr("filter_status", self.lang)))
         self.status_filter = QComboBox()
         self.status_filter.addItem(tr("filter_status", self.lang).replace(":", ""), "")
-        self.status_filter.addItems([s.value for s in AssetStatus])
+        for asset_status in AssetStatus:
+            self.status_filter.addItem(asset_status.value, asset_status.value)
         self.status_filter.currentTextChanged.connect(self._apply_filters)
         filter_layout.addWidget(self.status_filter)
 
@@ -726,6 +757,50 @@ class MainWindow(QMainWindow):
         assets_layout.addWidget(self.summary_label)
 
         self.tabs.addTab(assets_widget, tr("tab_assets", self.lang))
+
+        # Shopping List tab (visual assets only)
+        shopping_widget = QWidget()
+        shopping_layout = QVBoxLayout(shopping_widget)
+
+        shopping_filter_layout = QHBoxLayout()
+        shopping_filter_layout.addWidget(QLabel(tr("filter_type", self.lang)))
+        self.shopping_type_filter = QComboBox()
+        self.shopping_type_filter.addItem(tr("filter_type", self.lang).replace(":", ""), "")
+        for asset_type in AssetType:
+            if asset_type.value in {"clip", "image", "logo", "screenshot", "text", "ui", "png"}:
+                self.shopping_type_filter.addItem(asset_type.value, asset_type.value)
+        self.shopping_type_filter.currentTextChanged.connect(self._apply_shopping_filters)
+        shopping_filter_layout.addWidget(self.shopping_type_filter)
+
+        shopping_filter_layout.addWidget(QLabel(tr("filter_status", self.lang)))
+        self.shopping_status_filter = QComboBox()
+        self.shopping_status_filter.addItem(tr("filter_status", self.lang).replace(":", ""), "")
+        for asset_status in AssetStatus:
+            self.shopping_status_filter.addItem(asset_status.value, asset_status.value)
+        self.shopping_status_filter.currentTextChanged.connect(self._apply_shopping_filters)
+        shopping_filter_layout.addWidget(self.shopping_status_filter)
+
+        shopping_filter_layout.addWidget(QLabel(tr("filter_search", self.lang)))
+        self.shopping_search_box = QLineEdit()
+        self.shopping_search_box.setPlaceholderText(tr("filter_search_hint", self.lang))
+        self.shopping_search_box.textChanged.connect(self._apply_shopping_filters)
+        shopping_filter_layout.addWidget(self.shopping_search_box)
+
+        self.shopping_show_missing = QCheckBox(tr("filter_only_need", self.lang))
+        self.shopping_show_missing.toggled.connect(self._apply_shopping_filters)
+        shopping_filter_layout.addWidget(self.shopping_show_missing)
+
+        shopping_filter_layout.addStretch()
+        shopping_layout.addLayout(shopping_filter_layout)
+
+        self.shopping_tree = AssetTreeWidget(lang=self.lang)
+        shopping_layout.addWidget(self.shopping_tree)
+
+        self.shopping_summary = QLabel("")
+        self.shopping_summary.setStyleSheet("font-weight: bold; padding: 5px;")
+        shopping_layout.addWidget(self.shopping_summary)
+
+        self.tabs.addTab(shopping_widget, tr("tab_shopping", self.lang))
 
         # Markdown tab
         self.md_view = QTextEdit()
@@ -780,13 +855,19 @@ class MainWindow(QMainWindow):
         self.open_output_btn.setText(tr("open_output_btn", self.lang))
         self.status_label.setText(tr("status_ready", self.lang))
         self.tabs.setTabText(0, tr("tab_assets", self.lang))
-        self.tabs.setTabText(1, tr("tab_markdown", self.lang))
-        self.tabs.setTabText(2, tr("tab_log", self.lang))
+        self.tabs.setTabText(1, tr("tab_shopping", self.lang))
+        self.tabs.setTabText(2, tr("tab_markdown", self.lang))
+        self.tabs.setTabText(3, tr("tab_log", self.lang))
         self.asset_tree.set_language(self.lang)
+        self.shopping_tree.set_language(self.lang)
         self.type_filter.setItemText(0, tr("filter_type", self.lang).replace(":", ""))
         self.status_filter.setItemText(0, tr("filter_status", self.lang).replace(":", ""))
         self.search_box.setPlaceholderText(tr("filter_search_hint", self.lang))
         self.show_missing_only.setText(tr("filter_missing_only", self.lang))
+        self.shopping_type_filter.setItemText(0, tr("filter_type", self.lang).replace(":", ""))
+        self.shopping_status_filter.setItemText(0, tr("filter_status", self.lang).replace(":", ""))
+        self.shopping_search_box.setPlaceholderText(tr("filter_search_hint", self.lang))
+        self.shopping_show_missing.setText(tr("filter_only_need", self.lang))
         self._rebuild_menus()
 
     def _rebuild_menus(self):
@@ -888,10 +969,14 @@ class MainWindow(QMainWindow):
         QMessageBox.critical(self, "Error", tr("error_analysis_failed", self.lang, error=error))
 
     def _display_results(self, project: AssetListProject):
-        # Populate asset tree
-        self.asset_tree.populate(project.assets)
+        # Populate asset tree (per-beat assets + global music bed)
+        self.asset_tree.populate(project.all_assets())
 
-        # Update summary
+        # Populate shopping list (visual assets only)
+        visual_assets = [a for a in project.all_assets() if self._value(a.type) in {"clip", "image", "logo", "screenshot", "text", "ui", "png"}]
+        self.shopping_tree.populate(visual_assets)
+
+        # Update summaries
         self.summary_label.setText(tr("summary_text", self.lang,
             total=project.summary.get('total_assets', 0),
             have=project.summary.get('have', 0),
@@ -900,12 +985,16 @@ class MainWindow(QMainWindow):
             optional=project.summary.get('optional', 0)
         ))
 
+        visual_have = sum(1 for a in visual_assets if self._value(a.status) == AssetStatus.HAVE.value)
+        visual_need = sum(1 for a in visual_assets if self._value(a.status) == AssetStatus.NEED.value)
+        self.shopping_summary.setText(f"Visual assets: {len(visual_assets)}  |  ✅ Have: {visual_have}  |  🔴 Need: {visual_need}")
+
         # Load markdown
         md_path = self.config.output_dir / project.project / "assetlist.md"
         if md_path.exists():
             self.md_view.setPlainText(md_path.read_text(encoding="utf-8"))
 
-        self.tabs.setCurrentIndex(0)
+        self.tabs.setCurrentIndex(1)  # Open shopping list by default
 
     def _apply_filters(self):
         type_filter = self.type_filter.currentData() or ""
@@ -916,6 +1005,20 @@ class MainWindow(QMainWindow):
             status_filter = "need"
 
         self.asset_tree.filter_assets(type_filter, status_filter, search_text)
+
+    def _apply_shopping_filters(self):
+        type_filter = self.shopping_type_filter.currentData() or ""
+        status_filter = self.shopping_status_filter.currentData() or ""
+        search_text = self.shopping_search_box.text()
+
+        if self.shopping_show_missing.isChecked():
+            status_filter = "need"
+
+        self.shopping_tree.filter_assets(type_filter, status_filter, search_text)
+
+    @staticmethod
+    def _value(value) -> str:
+        return value.value if hasattr(value, "value") else str(value)
 
     def _show_settings(self):
         dialog = SettingsDialog(self.config, self, self.lang)

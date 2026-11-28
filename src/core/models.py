@@ -8,14 +8,17 @@ from pydantic import BaseModel, Field, ConfigDict
 
 
 class AssetType(str, Enum):
-    """Type of asset needed."""
-    CLIP = "clip"           # Video clip (b-roll, demonstration, etc.)
-    IMAGE = "image"         # Static image (photo, diagram, screenshot)
-    LOGO = "logo"           # Logo/brand asset (usually vector or transparent PNG)
-    PNG = "png"             # Generic PNG with transparency (overlay, icon, UI element)
-    SFX = "sfx"             # Sound effect
-    MUSIC = "music"         # Background music track
-    FOOTAGE = "footage"     # Raw footage (longer clips, talking head, etc.)
+    """Type of asset needed (mirrors the shotlist 'kind' vocabulary)."""
+    CLIP = "clip"             # Moving video / b-roll
+    IMAGE = "image"           # Static image (photo, illustration, diagram)
+    LOGO = "logo"             # Logo/brand asset (usually vector or transparent PNG)
+    SCREENSHOT = "screenshot" # Website, app, document, news headline, archive
+    TEXT = "text"             # Title card / text overlay
+    UI = "ui"                 # Graphic element, stat card, HUD, versus graphic
+    PNG = "png"               # Generic PNG with transparency (overlay, icon)
+    SFX = "sfx"               # Sound effect
+    MUSIC = "music"           # Background music track
+    FOOTAGE = "footage"       # Raw footage (longer clips, talking head, etc.)
 
 
 class AssetRole(str, Enum):
@@ -63,30 +66,37 @@ class WhisperModel(str, Enum):
 
 
 class Segment(BaseModel):
-    """A semantic segment of the transcript (sentence or thought unit)."""
+    """A semantic beat of the transcript (one shot-sized unit)."""
     id: str
     start: float
     end: float
     text: str
     topic: str = ""
-    intent: str = ""          # What the speaker is trying to achieve
+    intent: str = ""          # What the visual must communicate
     mood: str = ""            # energetic, calm, serious, excited, etc.
-    visual_cues: list[str] = Field(default_factory=list)  # Suggested visuals from LLM
+    section: str = ""         # hook | context | evidence | turn | conclusion
+    visual_cues: list[str] = Field(default_factory=list)  # Suggested visuals
     assets: list["Asset"] = Field(default_factory=list)
 
 
 class Asset(BaseModel):
-    """A single asset needed for a segment."""
+    """A single asset needed for a beat."""
     id: str
     type: AssetType
     role: AssetRole
-    description: str
-    rationale: str = ""  # WHY this asset is needed at this specific timestamp
+    description: str          # Primary suggestion, "?description" when not available
+    rationale: str = ""       # WHY this asset is needed at this specific timestamp
+    intent: str = ""          # What the shot must communicate (shotlist-style intent)
+    layer: str = "base"       # base | overlay
+    start: float = 0.0        # Start time in clean voiceover time
     keywords: list[str] = Field(default_factory=list)  # Search keywords for stock sites
     duration_est: float = 0.0  # Estimated duration in seconds
     priority: Priority = Priority.MEDIUM
     status: AssetStatus = AssetStatus.NEED
     suggested_sources: list[str] = Field(default_factory=list)  # pexels, pixabay, screen-record, etc.
+    animation: str = "static"  # static | push-in-slow | ... (shotlist vocabulary)
+    transition_in: str = "cut" # cut | glitch | flash | dip-to-black | whip-pan
+    text_overlay: str | None = None  # Exact text for kind=text / ui
     notes: str = ""
     path: str | None = None  # Local path if HAVE
     segment_id: str = ""  # Back-reference to segment
@@ -145,6 +155,7 @@ class AssetListProject(BaseModel):
     config: AnalysisConfig
     segments: list[Segment] = Field(default_factory=list)
     assets: list[Asset] = Field(default_factory=list)
+    global_assets: list[Asset] = Field(default_factory=list)  # music bed, global SFX
     summary: dict = Field(default_factory=dict)
 
     def add_segment(self, segment: Segment) -> None:
@@ -153,12 +164,27 @@ class AssetListProject(BaseModel):
             asset.segment_id = segment.id
             self.assets.append(asset)
 
+    def add_global_asset(self, asset: Asset) -> None:
+        """Add an asset that is not tied to a single beat (e.g. music bed)."""
+        asset.segment_id = ""
+        self.global_assets.append(asset)
+
+    def all_assets(self) -> list[Asset]:
+        """Every asset, including global ones, in playback order."""
+        combined = list(self.assets) + list(self.global_assets)
+        combined.sort(key=lambda asset: (asset.start, 0 if asset.layer == "base" else 1))
+        return combined
+
     def recompute_summary(self) -> None:
-        total = len(self.assets)
-        have = sum(1 for a in self.assets if a.status == AssetStatus.HAVE)
-        need = sum(1 for a in self.assets if a.status == AssetStatus.NEED)
-        missing_desc = sum(1 for a in self.assets if a.status == AssetStatus.MISSING_DESC)
-        optional = sum(1 for a in self.assets if a.status == AssetStatus.OPTIONAL)
+        def _value(v):
+            return v.value if hasattr(v, "value") else str(v)
+
+        assets = self.all_assets()
+        total = len(assets)
+        have = sum(1 for a in assets if _value(a.status) == AssetStatus.HAVE.value)
+        need = sum(1 for a in assets if _value(a.status) == AssetStatus.NEED.value)
+        missing_desc = sum(1 for a in assets if _value(a.status) == AssetStatus.MISSING_DESC.value)
+        optional = sum(1 for a in assets if _value(a.status) == AssetStatus.OPTIONAL.value)
         self.summary = {
             "total_assets": total,
             "have": have,
@@ -168,9 +194,11 @@ class AssetListProject(BaseModel):
             "by_type": {},
             "by_priority": {},
         }
-        for asset in self.assets:
-            self.summary["by_type"][asset.type.value] = self.summary["by_type"].get(asset.type.value, 0) + 1
-            self.summary["by_priority"][asset.priority.value] = self.summary["by_priority"].get(asset.priority.value, 0) + 1
+        for asset in assets:
+            t = _value(asset.type)
+            p = _value(asset.priority)
+            self.summary["by_type"][t] = self.summary["by_type"].get(t, 0) + 1
+            self.summary["by_priority"][p] = self.summary["by_priority"].get(p, 0) + 1
 
 
 # Forward reference resolution

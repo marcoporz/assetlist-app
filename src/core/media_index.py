@@ -94,7 +94,7 @@ class MediaIndex:
         """Sync all project assets against index. Returns sync stats."""
         stats = {"checked": 0, "have": 0, "need": 0, "missing_desc": 0, "updated": 0}
 
-        for asset in project.assets:
+        for asset in project.all_assets():
             stats["checked"] += 1
             status, path = self.find_asset(asset)
 

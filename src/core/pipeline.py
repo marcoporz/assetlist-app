@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import shutil
 import tempfile
 from datetime import datetime
@@ -96,6 +97,9 @@ class AssetListPipeline:
             # Populate flat assets list from segments
             for segment in segments:
                 project.add_segment(segment)
+            # Global assets: music bed, etc.
+            for asset in self.analyzer.plan_global_assets(duration):
+                project.add_global_asset(asset)
             project.recompute_summary()
 
             # Step 6: Sync with media index
@@ -138,53 +142,120 @@ class AssetListPipeline:
             self._export_csv(project, csv_path)
             logger.info(f"Exported CSV: {csv_path}")
 
+    @staticmethod
+    def _value(value) -> str:
+        return value.value if hasattr(value, "value") else str(value)
+
+    @staticmethod
+    def _fmt_time(seconds: float) -> str:
+        seconds = max(0.0, float(seconds))
+        minutes = int(seconds // 60)
+        rest = seconds - minutes * 60
+        return f"{minutes:02d}:{rest:04.1f}"
+
+    @staticmethod
+    def _clean_cell(text: str, limit: int = 0) -> str:
+        text = re.sub(r"\s+", " ", text or "").strip()
+        text = text.replace("|", "\\|")
+        if limit and len(text) > limit:
+            text = text[: limit - 1].rstrip(" ,;:") + "…"
+        return text
+
+    def _status_icon(self, asset) -> str:
+        status = self._value(asset.status)
+        return {
+            AssetStatus.HAVE.value: "✅",
+            AssetStatus.NEED.value: "🔴",
+            AssetStatus.MISSING_DESC.value: "❓",
+            AssetStatus.OPTIONAL.value: "⭐",
+        }.get(status, "❓")
+
+    VISUAL_TYPES = {"clip", "image", "logo", "screenshot", "text", "ui", "png"}
+
     def _export_markdown(self, project: AssetListProject, path: Path) -> None:
         lines = [
             f"# Asset List: {project.project}",
             f"**Source:** `{project.source}`  ",
-            f"**Duration:** {project.source_duration:.1f}s  ",
+            f"**Duration:** {self._fmt_time(project.source_duration)} ({project.source_duration:.1f}s)  ",
             f"**Language:** {project.language}  ",
             f"**Created:** {project.created_at}  ",
-            f"**LLM Engine:** {project.config.llm_engine.value if hasattr(project.config.llm_engine, 'value') else project.config.llm_engine}  ",
+            f"**LLM Engine:** {self._value(project.config.llm_engine)}  ",
             "",
-            "## Summary",
-            f"- **Total assets:** {project.summary.get('total_assets', 0)}",
-            f"- ✅ **Have:** {project.summary.get('have', 0)}",
-            f"- 🔴 **Need:** {project.summary.get('need', 0)}",
-            f"- ❓ **Missing description:** {project.summary.get('missing_descriptions', 0)}",
-            f"- ⭐ **Optional:** {project.summary.get('optional', 0)}",
+            "## 🛒 Shopping List (Visual assets to find/create)",
             "",
-            "## By Type",
+            "| ✅ | # | When | Type | What to find (exact search) | Why needed | Keywords | Sources |",
+            "|---|---|---|---|---|---|---|---|",
         ]
-        for t, c in project.summary.get("by_type", {}).items():
+
+        idx = 0
+        for segment in project.segments:
+            for asset in segment.assets:
+                if self._value(asset.type) not in self.VISUAL_TYPES:
+                    continue
+                idx += 1
+                checkbox = "☑️" if self._value(asset.status) == AssetStatus.HAVE.value else "☐"
+                lines.append(
+                    f"| {checkbox} | {idx} | {self._fmt_time(asset.start)} | {self._value(asset.type)} "
+                    f"| {self._clean_cell(asset.description, 100)} | {self._clean_cell(asset.rationale, 120)} "
+                    f"| {self._clean_cell(', '.join(asset.keywords[:5]), 70)} "
+                    f"| {self._clean_cell(', '.join(asset.suggested_sources[:3]), 60)} |"
+                )
+
+        lines.append("")
+        lines.append("---")
+        lines.append("")
+
+        # Summary
+        lines.append("## Summary")
+        lines.append(f"- **Total visual assets:** {idx}")
+        have = sum(1 for a in project.all_assets() if self._value(a.type) in self.VISUAL_TYPES and self._value(a.status) == AssetStatus.HAVE.value)
+        need = sum(1 for a in project.all_assets() if self._value(a.type) in self.VISUAL_TYPES and self._value(a.status) == AssetStatus.NEED.value)
+        lines.append(f"- ✅ **Have:** {have}")
+        lines.append(f"- 🔴 **Need to find:** {need}")
+        lines.append("")
+
+        # By type breakdown
+        lines.append("## By Type")
+        type_counts: dict[str, int] = {}
+        for asset in project.all_assets():
+            t = self._value(asset.type)
+            if t in self.VISUAL_TYPES:
+                type_counts[t] = type_counts.get(t, 0) + 1
+        for t, c in sorted(type_counts.items()):
             lines.append(f"- {t}: {c}")
         lines.append("")
-        lines.append("## By Priority")
-        for p, c in project.summary.get("by_priority", {}).items():
-            lines.append(f"- {p}: {c}")
+
+        # Detailed beat view (for reference)
+        lines.append("## Detailed Beat View (reference)")
         lines.append("")
-
-        # Assets table
-        lines.append("## Assets")
-        lines.append("")
-        lines.append("| ✅ | ID | Type | Role | Priority | Status | Description | Rationale | Keywords | Duration | Sources | Notes |")
-        lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
-
-        for asset in project.assets:
-            checkbox = "☑️" if asset.status == AssetStatus.HAVE else "☐"
-            status_icon = {
-                AssetStatus.HAVE: "✅",
-                AssetStatus.NEED: "🔴",
-                AssetStatus.MISSING_DESC: "❓",
-                AssetStatus.OPTIONAL: "⭐",
-            }.get(asset.status, "❓")
-
+        for segment in project.segments:
+            section = f" · {segment.section}" if segment.section else ""
             lines.append(
-                f"| {checkbox} | {asset.id} | {asset.type.value} | {asset.role.value} | "
-                f"{asset.priority.value} | {status_icon} | {asset.description[:80]} | {asset.rationale[:80]} | "
-                f"{', '.join(asset.keywords[:3])} | {asset.duration_est:.1f}s | "
-                f"{', '.join(asset.suggested_sources[:2])} | {asset.notes[:40]} |"
+                f"### {self._fmt_time(segment.start)} – {self._fmt_time(segment.end)}"
+                f" · {segment.end - segment.start:.1f}s{section}"
             )
+            lines.append("")
+            lines.append(f"> {self._clean_cell(segment.text)}")
+            lines.append("")
+            if segment.intent:
+                lines.append(f"**Intent:** {self._clean_cell(segment.intent)}  ")
+            if segment.mood:
+                lines.append(f"**Mood:** {segment.mood}  ")
+            lines.append("")
+            lines.append("| ✅ | Start | Layer | Type | Description | Why | Keywords | Sources |")
+            lines.append("|---|---|---|---|---|---|---|---|")
+            for asset in segment.assets:
+                if self._value(asset.type) not in self.VISUAL_TYPES:
+                    continue
+                checkbox = "☑️" if self._value(asset.status) == AssetStatus.HAVE.value else "☐"
+                lines.append(
+                    f"| {checkbox} | {self._fmt_time(asset.start)} | {asset.layer} "
+                    f"| {self._value(asset.type)} | {self._clean_cell(asset.description, 90)} "
+                    f"| {self._clean_cell(asset.rationale, 140)} "
+                    f"| {self._clean_cell(', '.join(asset.keywords[:4]), 60)} "
+                    f"| {self._clean_cell(', '.join(asset.suggested_sources[:3]), 60)} |"
+                )
+            lines.append("")
 
         path.write_text("\n".join(lines), encoding="utf-8")
 
@@ -193,35 +264,47 @@ class AssetListPipeline:
 
         fieldnames = [
             "project", "segment_id", "segment_start", "segment_end", "segment_text",
-            "asset_id", "type", "role", "description", "rationale", "keywords",
-            "duration_est", "priority", "status", "suggested_sources", "notes", "local_path"
+            "asset_id", "type", "role", "layer", "start", "duration_est", "intent",
+            "description", "rationale", "keywords", "priority", "status",
+            "animation", "transition_in", "text_overlay", "suggested_sources",
+            "notes", "local_path",
         ]
+
+        def row_for(asset, segment=None) -> dict:
+            return {
+                "project": project.project,
+                "segment_id": segment.id if segment else "",
+                "segment_start": f"{segment.start:.2f}" if segment else "",
+                "segment_end": f"{segment.end:.2f}" if segment else "",
+                "segment_text": segment.text[:200] if segment else "",
+                "asset_id": asset.id,
+                "type": self._value(asset.type),
+                "role": self._value(asset.role),
+                "layer": asset.layer,
+                "start": f"{asset.start:.2f}",
+                "duration_est": f"{asset.duration_est:.2f}",
+                "intent": asset.intent,
+                "description": asset.description,
+                "rationale": asset.rationale,
+                "keywords": "; ".join(asset.keywords),
+                "priority": self._value(asset.priority),
+                "status": self._value(asset.status),
+                "animation": asset.animation,
+                "transition_in": asset.transition_in,
+                "text_overlay": asset.text_overlay or "",
+                "suggested_sources": "; ".join(asset.suggested_sources),
+                "notes": asset.notes,
+                "local_path": asset.path or "",
+            }
 
         with open(path, "w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writeheader()
-
             for segment in project.segments:
                 for asset in segment.assets:
-                    writer.writerow({
-                        "project": project.project,
-                        "segment_id": segment.id,
-                        "segment_start": f"{segment.start:.2f}",
-                        "segment_end": f"{segment.end:.2f}",
-                        "segment_text": segment.text[:200],
-                        "asset_id": asset.id,
-                        "type": asset.type.value,
-                        "role": asset.role.value,
-                        "description": asset.description,
-                        "rationale": asset.rationale,
-                        "keywords": "; ".join(asset.keywords),
-                        "duration_est": f"{asset.duration_est:.2f}",
-                        "priority": asset.priority.value,
-                        "status": asset.status.value,
-                        "suggested_sources": "; ".join(asset.suggested_sources),
-                        "notes": asset.notes,
-                        "local_path": asset.path or "",
-                    })
+                    writer.writerow(row_for(asset, segment))
+            for asset in project.global_assets:
+                writer.writerow(row_for(asset))
 
 
 def create_pipeline(

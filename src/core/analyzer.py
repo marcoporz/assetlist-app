@@ -1,15 +1,24 @@
-"""LLM-based content analysis and asset planning."""
+"""Content analysis and shotlist-style asset planning.
+
+Two planners cooperate here:
+
+* :class:`HeuristicPlanner` always runs first. It guarantees a complete,
+  gap-free list even when no LLM is installed.
+* The LLM, when available, re-plans beats in small batches with a shotlist
+  prompt. Its slots replace the heuristic base shot, while heuristic overlays
+  and SFX are kept as a safety net.
+"""
 from __future__ import annotations
 
 import json
 import logging
 import re
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import ollama
 import requests
 
+from .heuristics import HeuristicPlanner
 from .models import (
     AnalysisConfig,
     Asset,
@@ -22,63 +31,96 @@ from .models import (
 )
 
 if TYPE_CHECKING:
-    from .models import AssetListProject
+    pass
 
 logger = logging.getLogger(__name__)
 
+BATCH_SIZE = 8
 
-# System prompt for context analysis
-CONTEXT_ANALYSIS_PROMPT = """You are a video production assistant. Analyze the transcript segment and identify:
-1. Main topic/subject
-2. Speaker's intent (what they're trying to achieve: explain, demo, compare, hook, conclude, etc.)
-3. Mood/tone (energetic, calm, serious, excited, educational, storytelling, etc.)
-4. Visual cues that would naturally accompany this content
+ALLOWED_TYPES = {t.value for t in AssetType}
+ALLOWED_ANIMATIONS = {
+    "static", "push-in-slow", "pull-out-slow", "push-in-fast",
+    "pan-lr", "pan-rl", "drift-up",
+}
+ALLOWED_TRANSITIONS = {"cut", "glitch", "flash", "dip-to-black", "whip-pan", "cross-dissolve"}
 
-Return JSON only:
+KIND_ALIASES = {
+    "b-roll": "clip",
+    "broll": "clip",
+    "video": "clip",
+    "footage": "clip",
+    "photo": "image",
+    "picture": "image",
+    "still": "image",
+    "graphic": "ui",
+    "title": "text",
+    "title-card": "text",
+    "text-card": "text",
+    "screengrab": "screenshot",
+    "screen": "screenshot",
+    "document": "screenshot",
+    "sound": "sfx",
+    "sound-effect": "sfx",
+    "bgm": "music",
+    "track": "music",
+}
+
+BATCH_PROMPT = """You are a senior video editor planning the visual assets for a talking-head or voiceover video.
+
+You receive consecutive transcript beats. For EACH beat plan:
+1. exactly ONE base shot (layer "base") that covers the whole beat;
+2. zero to two overlay assets (layer "overlay") ONLY when the beat contains a number, a date/year, a direct quote, or an explicit comparison.
+
+Think like a shotlist: every shot must be concrete, filmable and specific to the words being spoken at that exact moment. Never write generic visuals such as "b-roll about the topic" or "corporate footage".
+
+Return ONLY valid JSON:
 {
-  "topic": "string",
-  "intent": "string",
-  "mood": "string",
-  "visual_cues": ["cue1", "cue2", ...]
-}"""
+  "slots": [
+    {
+      "beat": 12,
+      "layer": "base",
+      "kind": "clip",
+      "intent": "What the shot must communicate, max 90 chars",
+      "description": "?Precise visual: subject, action, framing, era",
+      "why": "Why this exact shot is needed at this exact line",
+      "keywords": ["3", "to", "6", "search", "terms"],
+      "sources": ["pexels", "archive.org"],
+      "animation": "static",
+      "transition": "cut",
+      "text": null,
+      "priority": "high",
+      "notes": "short production note"
+    }
+  ]
+}
 
-
-# System prompt for asset planning
-ASSET_PLANNING_PROMPT = """You are a video production planner. Given a transcript segment with its context, plan the precise visual/audio assets needed.
-
-For EACH asset, specify:
-- type: clip | image | logo | png | sfx | music | footage
-- role: broll | aroll | overlay | transition | background | face
-- description: PRECISE, actionable description (e.g., "Terminal showing 'npm run build' command with success output" NOT "coding footage")
-- rationale: WHY this asset is needed at this EXACT timestamp - what the speaker is saying that makes this visual necessary (e.g., "Speaker says 'as you can see the build succeeds' - need to show the success message on screen")
-- keywords: 3-5 search terms for stock sites (Pexels, Pixabay, Unsplash, Storyblocks)
-- duration_est: estimated seconds needed
-- priority: high | medium | low
-- suggested_sources: ["screen-record", "pexels", "pixabay", "unsplash", "storyblocks", "self-record", "archive", "generate-ai"]
-- notes: any special requirements
-
-Return JSON array only:
-[
-  {
-    "type": "clip",
-    "role": "broll",
-    "description": "Precise description",
-    "rationale": "Speaker says X at this moment, so we need to show Y",
-    "keywords": ["kw1", "kw2", "kw3"],
-    "duration_est": 4.5,
-    "priority": "high",
-    "suggested_sources": ["screen-record", "pexels"],
-    "notes": "Record own screen for authenticity"
-  }
-]"""
+Rules:
+- kind: clip | image | logo | screenshot | text | ui
+- animation: static | push-in-slow | pull-out-slow | push-in-fast | pan-lr | pan-rl | drift-up
+- transition: cut | glitch | flash | dip-to-black | whip-pan | cross-dissolve
+- sources: pexels, pixabay, unsplash, wikimedia, archive.org, news archive, screen-record, self-record, brand press kit, self-create, canva, resolve, freesound
+- description MUST start with "?" because the asset still has to be found or created.
+- why MUST quote or paraphrase the beat text and explain the editorial reason.
+- Use "cut" for almost every beat. Use another transition only at a clear section change.
+- Overlays: set layer "overlay", keep duration short (1-3s), and put the exact words in "text".
+- For numbers/dates, the base shot may be the document and the overlay the number, or vice versa.
+- Brands: logos or product shots. People: archival portraits. Claims: documents, headlines, screenshots. Places: establishing shots.
+- If the beat is filler, a reaction or a transition sentence, use a reaction shot or an archive montage.
+- Never repeat the same description as the previous beat; change angle, subject or scale.
+- One base slot per beat, always. Overlays are optional."""
 
 
 class LLMAnalyzer:
-    """Analyzes transcript segments and plans assets using LLM."""
+    """Plans shotlist-style assets for every transcript beat."""
 
     def __init__(self, config: AnalysisConfig):
         self.config = config
         self._client = None
+        self._ollama_ok: bool | None = None
+        self._llm_failed = False
+        self.planner: HeuristicPlanner | None = None
+
+    # -- LLM plumbing -------------------------------------------------------
 
     def _get_ollama_client(self):
         if self._client is None:
@@ -94,7 +136,7 @@ class LLMAnalyzer:
                     {"role": "system", "content": system},
                     {"role": "user", "content": user},
                 ],
-                options={"temperature": 0.3, "num_predict": 1024},
+                options={"temperature": 0.25, "num_predict": 2048},
             )
             return response["message"]["content"]
         except Exception as e:
@@ -114,10 +156,10 @@ class LLMAnalyzer:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            "temperature": 0.3,
-            "max_tokens": 1024,
+            "temperature": 0.25,
+            "max_tokens": 2048,
         }
-        resp = requests.post("https://api.openai.com/v1/chat/completions", headers=headers, json=data, timeout=60)
+        resp = requests.post("https://api.openai.com/v1/chat/completions", headers=headers, json=data, timeout=90)
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]
 
@@ -133,199 +175,318 @@ class LLMAnalyzer:
             "model": self.config.anthropic_model,
             "system": system,
             "messages": [{"role": "user", "content": user}],
-            "temperature": 0.3,
-            "max_tokens": 1024,
+            "temperature": 0.25,
+            "max_tokens": 2048,
         }
-        resp = requests.post("https://api.anthropic.com/v1/messages", headers=headers, json=data, timeout=60)
+        resp = requests.post("https://api.anthropic.com/v1/messages", headers=headers, json=data, timeout=90)
         resp.raise_for_status()
         return resp.json()["content"][0]["text"]
 
     def _check_ollama_available(self) -> bool:
-        """Check if Ollama server is reachable."""
         try:
-            import requests
             resp = requests.get(f"{self.config.ollama_host}/api/tags", timeout=2)
             return resp.status_code == 200
         except Exception:
             return False
 
-    def _call_llm(self, system: str, user: str) -> str:
+    def _engine(self) -> str:
         engine = self.config.llm_engine
-        if engine == LLMEngine.OLLAMA:
-            if not self._check_ollama_available():
-                logger.warning("Ollama not available, falling back to heuristics")
-                raise RuntimeError("Ollama not available")
+        return engine.value if hasattr(engine, "value") else str(engine)
+
+    def _llm_available(self) -> bool:
+        engine = self._engine()
+        if engine == LLMEngine.NONE.value or engine == "none":
+            return False
+        if engine == LLMEngine.OLLAMA.value:
+            if self._ollama_ok is None:
+                self._ollama_ok = self._check_ollama_available()
+                if not self._ollama_ok:
+                    logger.warning("Ollama not available, using heuristic planner only")
+            return self._ollama_ok
+        if engine == LLMEngine.OPENAI.value:
+            return bool(self.config.openai_api_key)
+        if engine == LLMEngine.ANTHROPIC.value:
+            return bool(self.config.anthropic_api_key)
+        return False
+
+    def _call_llm(self, system: str, user: str) -> str:
+        engine = self._engine()
+        if engine == LLMEngine.OLLAMA.value:
             return self._call_ollama(self.config.ollama_model, system, user)
-        elif engine == LLMEngine.OPENAI:
+        if engine == LLMEngine.OPENAI.value:
             return self._call_openai(system, user)
-        elif engine == LLMEngine.ANTHROPIC:
+        if engine == LLMEngine.ANTHROPIC.value:
             return self._call_anthropic(system, user)
-        else:
-            raise ValueError(f"Unknown LLM engine: {engine}")
+        raise ValueError(f"Unknown LLM engine: {engine}")
 
     @staticmethod
     def _parse_json_response(response: str) -> dict | list:
-        """Extract JSON from LLM response, handling markdown code blocks."""
-        # Try to find JSON in markdown code blocks
-        match = re.search(r"```(?:json)?\s*(\{.*?\}|\[.*?\])\s*```", response, re.DOTALL)
-        if match:
-            return json.loads(match.group(1))
-        # Try direct parse
+        """Extract the first JSON object/array from an LLM response."""
+        fenced = re.search(r"```(?:json)?\s*(\{.*?\}|\[.*?\])\s*```", response, re.DOTALL)
+        if fenced:
+            return json.loads(fenced.group(1))
+
         try:
             return json.loads(response)
         except json.JSONDecodeError:
-            # Try to find first { or [
-            start = min(
-                (i for i, c in enumerate(response) if c in "{["),
-                default=-1
+            pass
+
+        decoder = json.JSONDecoder()
+        for match in re.finditer(r"[\[{]", response):
+            try:
+                value, _ = decoder.raw_decode(response[match.start():])
+                return value
+            except json.JSONDecodeError:
+                continue
+        raise ValueError("No JSON found in LLM response")
+
+    # -- normalization ------------------------------------------------------
+
+    @staticmethod
+    def _as_list(value) -> list[str]:
+        if isinstance(value, list):
+            return [str(item).strip() for item in value if str(item).strip()]
+        if isinstance(value, str) and value.strip():
+            return [part.strip() for part in re.split(r"[,;]", value) if part.strip()]
+        return []
+
+    @staticmethod
+    def _normalize_kind(value) -> str:
+        kind = str(value or "clip").strip().lower()
+        kind = KIND_ALIASES.get(kind, kind)
+        return kind if kind in ALLOWED_TYPES else "clip"
+
+    @staticmethod
+    def _normalize_priority(value) -> str:
+        priority = str(value or "medium").strip().lower()
+        return priority if priority in {"high", "medium", "low"} else "medium"
+
+    @staticmethod
+    def _normalize_animation(value) -> str:
+        animation = str(value or "static").strip().lower()
+        return animation if animation in ALLOWED_ANIMATIONS else "static"
+
+    @staticmethod
+    def _normalize_transition(value) -> str:
+        transition = str(value or "cut").strip().lower()
+        return transition if transition in ALLOWED_TRANSITIONS else "cut"
+
+    @staticmethod
+    def _ensure_placeholder(description: str) -> str:
+        description = re.sub(r"\s+", " ", description or "").strip()
+        if not description:
+            return "?Visual for this beat"
+        if description.startswith(("?", "¿")):
+            return description
+        return "?" + description
+
+    # -- batch planning -----------------------------------------------------
+
+    def _batch_prompt(self, segments: list[Segment], batch: list[Segment], offset: int) -> str:
+        lines = [f"Total beats in the video: {len(segments)}."]
+        if offset > 0:
+            lines.append(f'Previous beat: "{segments[offset - 1].text}"')
+        if offset + len(batch) < len(segments):
+            lines.append(f'Next beat: "{segments[offset + len(batch)].text}"')
+        lines.append("")
+        lines.append("BEATS:")
+        for position, segment in enumerate(batch):
+            absolute = offset + position
+            lines.append(
+                f'[{absolute}] {segment.start:.1f}-{segment.end:.1f}s '
+                f'({segment.end - segment.start:.1f}s) "{segment.text}"'
             )
-            if start >= 0:
-                return json.loads(response[start:])
-            raise
+        lines.append("")
+        lines.append("Plan every beat above. Return the JSON object with the slots array.")
+        return "\n".join(lines)
 
-    def analyze_segment_context(self, segment: Segment) -> Segment:
-        """Analyze a single segment for topic, intent, mood, visual cues."""
-        if self.config.llm_engine == LLMEngine.NONE:
-            return self._heuristic_context(segment)
-
-        user_prompt = f"""Segment text: "{segment.text}"
-Time: {segment.start:.1f}s - {segment.end:.1f}s
-Duration: {segment.end - segment.start:.1f}s"""
-
+    def _plan_batch(self, segments: list[Segment], batch: list[Segment], offset: int) -> list[dict]:
         try:
-            response = self._call_llm(CONTEXT_ANALYSIS_PROMPT, user_prompt)
-            result = self._parse_json_response(response)
-
-            segment.topic = result.get("topic", "")
-            segment.intent = result.get("intent", "")
-            segment.mood = result.get("mood", "")
-            segment.visual_cues = result.get("visual_cues", [])
-
-            logger.debug(f"Context for {segment.id}: {segment.topic} / {segment.intent}")
+            response = self._call_llm(BATCH_PROMPT, self._batch_prompt(segments, batch, offset))
+            payload = self._parse_json_response(response)
+            if isinstance(payload, dict):
+                slots = payload.get("slots", [])
+            elif isinstance(payload, list):
+                slots = payload
+            else:
+                slots = []
+            if not isinstance(slots, list):
+                raise ValueError("LLM 'slots' is not a list")
+            logger.info(f"LLM planned {len(slots)} slots for beats {offset}-{offset + len(batch) - 1}")
+            return [slot for slot in slots if isinstance(slot, dict)]
         except Exception as e:
-            logger.warning(f"LLM context analysis failed for {segment.id}: {e}")
-            segment = self._heuristic_context(segment)
+            logger.warning(f"LLM batch planning failed (beats {offset}-{offset + len(batch) - 1}): {e}")
+            self._llm_failed = True
+            return []
 
-        return segment
+    def _slot_to_asset(self, slot: dict, segment: Segment, index: int, suffix: str, layer: str) -> Asset:
+        kind = self._normalize_kind(slot.get("kind") or slot.get("type"))
+        description = self._ensure_placeholder(str(slot.get("description") or slot.get("suggest") or ""))
+        why = str(slot.get("why") or slot.get("rationale") or "").strip()
+        if not why:
+            why = (
+                f'The line "{segment.text[:90]}" needs a concrete visual at this exact moment '
+                "so the viewer can follow the claim."
+            )
+        intent = str(slot.get("intent") or "").strip() or description.lstrip("?")
+        text = slot.get("text") or slot.get("text_overlay")
+        if isinstance(text, (dict, list)):
+            text = None
+        if text is not None:
+            text = str(text).strip() or None
+        keywords = self._as_list(slot.get("keywords"))
+        if not keywords:
+            keywords = [kind]
+        sources = self._as_list(slot.get("sources") or slot.get("suggested_sources"))
+        if not sources:
+            sources = ["pexels", "pixabay"] if kind in {"clip", "image"} else ["self-create"]
 
-    def _heuristic_context(self, segment: Segment) -> Segment:
-        """Fallback heuristic context analysis."""
-        text = segment.text.lower()
-        # Simple keyword-based classification
-        if any(w in text for w in ["prima", "first", "inizio", "start", "oggi", "today", "vi mostro", "show you"]):
-            segment.intent = "hook"
-            segment.mood = "energetic"
-        elif any(w in text for w in ["quindi", "therefore", "conclusione", "conclusion", "infine", "finally", "riassumo"]):
-            segment.intent = "conclusion"
-            segment.mood = "calm"
-        elif any(w in text for w in ["come", "how", "spiego", "explain", "dimostro", "demo", "vediamo", "let's see"]):
-            segment.intent = "explanation"
-            segment.mood = "educational"
-        elif any(w in text for w in ["confronto", "compare", "versus", "vs", "differenza", "difference"]):
-            segment.intent = "comparison"
-            segment.mood = "analytical"
-        else:
-            segment.intent = "narration"
-            segment.mood = "neutral"
-
-        # Topic from first nouns (very naive)
-        words = text.split()
-        segment.topic = " ".join(words[:5]) + "..."
-
-        return segment
-
-    def plan_assets_for_segment(self, segment: Segment) -> list[Asset]:
-        """Plan assets for a segment based on its context."""
-        if self.config.llm_engine == LLMEngine.NONE:
-            return self._heuristic_assets(segment)
-
-        user_prompt = f"""Segment: "{segment.text}"
-Topic: {segment.topic}
-Intent: {segment.intent}
-Mood: {segment.mood}
-Visual cues: {', '.join(segment.visual_cues) or 'none'}
-Duration: {segment.end - segment.start:.1f}s"""
-
-        try:
-            response = self._call_llm(ASSET_PLANNING_PROMPT, user_prompt)
-            assets_data = self._parse_json_response(response)
-
-            assets = []
-            for i, ad in enumerate(assets_data):
-                asset = Asset(
-                    id=f"{segment.id}_a{i:02d}",
-                    type=AssetType(ad.get("type", "clip")),
-                    role=AssetRole(ad.get("role", "broll")),
-                    description=ad.get("description", ""),
-                    rationale=ad.get("rationale", ""),
-                    keywords=ad.get("keywords", []),
-                    duration_est=float(ad.get("duration_est", segment.end - segment.start)),
-                    priority=Priority(ad.get("priority", "medium")),
-                    suggested_sources=ad.get("suggested_sources", []),
-                    notes=ad.get("notes", ""),
-                    status=AssetStatus.NEED,
-                )
-                assets.append(asset)
-
-            logger.debug(f"Planned {len(assets)} assets for {segment.id}")
-            return assets
-
-        except Exception as e:
-            logger.warning(f"LLM asset planning failed for {segment.id}: {e}")
-            return self._heuristic_assets(segment)
-
-    def _heuristic_assets(self, segment: Segment) -> list[Asset]:
-        """Fallback heuristic asset planning."""
-        assets = []
         duration = segment.end - segment.start
+        if layer == "overlay":
+            raw_offset = slot.get("start_offset", 0.2)
+            try:
+                offset = float(raw_offset)
+            except (TypeError, ValueError):
+                offset = 0.2
+            offset = min(max(offset, 0.0), max(duration - 0.3, 0.0))
+            start = segment.start + offset
+            overlay_duration = min(2.5, max(0.8, duration - offset))
+        else:
+            start = segment.start
+            overlay_duration = duration
 
-        # Base asset based on intent
-        if segment.intent in ("hook", "explanation", "demo"):
-            assets.append(Asset(
-                id=f"{segment.id}_a00",
-                type=AssetType.CLIP,
-                role=AssetRole.BROLL,
-                description=f"Visual demonstration of: {segment.text[:80]}",
-                rationale=f"Speaker is explaining/demonstrating: '{segment.text[:100]}' - visual needed to illustrate",
-                keywords=[segment.topic.split()[0]] if segment.topic else ["generic"],
-                duration_est=duration,
-                priority=Priority.HIGH,
-                suggested_sources=["screen-record", "pexels"],
-                notes="Record screen or find relevant b-roll",
-            ))
-        elif segment.intent == "comparison":
-            assets.append(Asset(
-                id=f"{segment.id}_a00",
-                type=AssetType.IMAGE,
-                role=AssetRole.OVERLAY,
-                description="Side-by-side comparison graphic",
-                rationale="Speaker is comparing options - visual comparison helps viewer understand differences",
-                keywords=["comparison", "vs", "split screen"],
-                duration_est=duration,
-                priority=Priority.HIGH,
-                suggested_sources=["generate-ai", "self-create"],
-            ))
+        role = AssetRole.OVERLAY if layer == "overlay" else AssetRole.BROLL
+        if kind == "music":
+            role = AssetRole.BACKGROUND
+        elif kind == "sfx":
+            role = AssetRole.TRANSITION
 
-        # Always suggest face camera for talking segments > 5s if no face assets yet
-        if duration > 5 and segment.intent in ("explanation", "narration", "conclusion"):
-            assets.append(Asset(
-                id=f"{segment.id}_face",
-                type=AssetType.FOOTAGE,
-                role=AssetRole.FACE,
-                description="Talking head / face camera",
-                rationale="Speaker is addressing audience directly - face builds connection and trust",
-                keywords=["talking head", "person speaking"],
-                duration_est=duration,
-                priority=Priority.MEDIUM,
-                suggested_sources=["self-record"],
-                notes="Record face cam if not already available",
-            ))
+        return Asset(
+            id=f"s{index + 1:02d}_{suffix}",
+            type=AssetType(kind),
+            role=role,
+            description=description,
+            rationale=why,
+            intent=intent,
+            layer=layer,
+            start=round(start, 2),
+            keywords=keywords,
+            duration_est=round(overlay_duration, 2),
+            priority=Priority(self._normalize_priority(slot.get("priority"))),
+            status=AssetStatus.NEED,
+            suggested_sources=sources,
+            animation=self._normalize_animation(slot.get("animation")),
+            transition_in=self._normalize_transition(slot.get("transition") or slot.get("transition_in")),
+            text_overlay=text,
+            notes=str(slot.get("notes") or "").strip(),
+            segment_id=segment.id,
+        )
 
-        return assets
+    def _apply_slots(
+        self,
+        segments: list[Segment],
+        batch: list[Segment],
+        offset: int,
+        slots: list[dict],
+    ) -> None:
+        grouped: dict[int, list[dict]] = {}
+        for slot in slots:
+            raw_beat = slot.get("beat", slot.get("index"))
+            try:
+                beat = int(raw_beat)
+            except (TypeError, ValueError):
+                continue
+            if not (offset <= beat < offset + len(batch)):
+                continue
+            grouped.setdefault(beat, []).append(slot)
+
+        for position, segment in enumerate(batch):
+            absolute = offset + position
+            beat_slots = grouped.get(absolute, [])
+            if not beat_slots:
+                continue
+
+            heuristic = list(segment.assets)
+            heuristic_base = next((a for a in heuristic if a.layer == "base"), None)
+            heuristic_overlays = [a for a in heuristic if a.layer == "overlay" and a.type != AssetType.SFX]
+            heuristic_sfx = [a for a in heuristic if a.type == AssetType.SFX]
+
+            base_slot = next((s for s in beat_slots if str(s.get("layer", "base")).lower() != "overlay"), None)
+            overlay_slots = [s for s in beat_slots if str(s.get("layer", "base")).lower() == "overlay"]
+
+            assets: list[Asset] = []
+            if base_slot is not None:
+                base = self._slot_to_asset(base_slot, segment, absolute, "base", "base")
+                assets.append(base)
+                segment.intent = base.intent
+                segment.visual_cues = [base.description]
+            elif heuristic_base is not None:
+                assets.append(heuristic_base)
+
+            overlay_texts: set[str] = set()
+            for overlay_index, slot in enumerate(overlay_slots[:2], start=1):
+                overlay = self._slot_to_asset(slot, segment, absolute, f"o{overlay_index}", "overlay")
+                if overlay.text_overlay:
+                    overlay_texts.add(overlay.text_overlay.lower())
+                assets.append(overlay)
+
+            # Keep heuristic overlays that the LLM did not cover.
+            overlay_count = len(overlay_slots)
+            for fallback in heuristic_overlays:
+                if overlay_count >= 2:
+                    break
+                if fallback.text_overlay and fallback.text_overlay.lower() in overlay_texts:
+                    continue
+                if any(
+                    a.text_overlay and fallback.text_overlay and a.text_overlay.lower() == fallback.text_overlay.lower()
+                    for a in assets
+                ):
+                    continue
+                overlay_count += 1
+                fallback.id = f"s{absolute + 1:02d}_o{overlay_count}"
+                assets.append(fallback)
+
+            assets.extend(heuristic_sfx)
+            segment.assets = assets
+
+    # -- public API ---------------------------------------------------------
+
+    def plan_global_assets(self, total_duration: float) -> list[Asset]:
+        """Assets that span the whole video (music bed)."""
+        planner = self.planner or HeuristicPlanner()
+        return [planner.music_asset(total_duration)]
 
     def analyze_all_segments(self, segments: list[Segment]) -> list[Segment]:
-        """Analyze all segments and plan assets."""
-        for segment in segments:
-            segment = self.analyze_segment_context(segment)
-            segment.assets = self.plan_assets_for_segment(segment)
+        """Plan assets for every beat, using heuristics and optionally an LLM."""
+        planner = HeuristicPlanner(full_text=" ".join(segment.text for segment in segments))
+        self.planner = planner
+
+        previous_description = ""
+        for index, segment in enumerate(segments):
+            previous = segments[index - 1] if index > 0 else None
+            next_segment = segments[index + 1] if index + 1 < len(segments) else None
+            segment.assets = planner.plan_segment(
+                segment,
+                index,
+                len(segments),
+                previous=previous,
+                next_segment=next_segment,
+                previous_description=previous_description,
+            )
+            base = next((a for a in segment.assets if a.layer == "base"), None)
+            if base is not None:
+                previous_description = base.description
+
+        if not self._llm_available():
+            return segments
+
+        for offset in range(0, len(segments), BATCH_SIZE):
+            if self._llm_failed:
+                logger.warning("LLM disabled after a failure; remaining beats keep heuristic planning")
+                break
+            batch = segments[offset:offset + BATCH_SIZE]
+            slots = self._plan_batch(segments, batch, offset)
+            if slots:
+                self._apply_slots(segments, batch, offset, slots)
+
         return segments
