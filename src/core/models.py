@@ -81,6 +81,7 @@ class Asset(BaseModel):
     type: AssetType
     role: AssetRole
     description: str
+    rationale: str = ""  # WHY this asset is needed at this specific timestamp
     keywords: list[str] = Field(default_factory=list)  # Search keywords for stock sites
     duration_est: float = 0.0  # Estimated duration in seconds
     priority: Priority = Priority.MEDIUM
@@ -105,7 +106,7 @@ class AnalysisConfig(BaseModel):
 
     # Input
     source_path: Path
-    language: str | None = None  # None = auto-detect
+    language: str | None = None  # None = auto-detect for transcription
     whisper_model: WhisperModel = WhisperModel.SMALL
     device: str = "auto"  # auto, cpu, cuda
     compute_type: str = "auto"  # auto, int8, float16, float32
@@ -129,6 +130,9 @@ class AnalysisConfig(BaseModel):
     # Media index sync
     media_index_path: Path | None = None
     auto_sync: bool = True
+
+    # UI Language
+    ui_language: str = "en"  # "en" or "it"
 
 
 class AssetListProject(BaseModel):

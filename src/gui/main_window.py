@@ -28,13 +28,205 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+# Translation dictionary
+TRANSLATIONS = {
+    "en": {
+        # Main window
+        "app_title": "AssetList - Video Production Asset Planner",
+        "window_title": "AssetList",
+        "drop_zone_text": "Drag & drop your audio/video file here\n\nor click to browse",
+        "drop_zone_hint": "Supports: MP4, MOV, MKV, WebM, AVI, WAV, MP3, M4A, FLAC, OGG, OPUS",
+        "analyze_btn": "🔍 Analyze & Generate Asset List",
+        "settings_btn": "⚙️ Settings",
+        "open_output_btn": "📂 Open Output Folder",
+        "status_ready": "Ready. Drag an audio/video file to start.",
+        "status_file_selected": "File selected: {name}\nClick 'Analyze' to generate the asset list.",
+        "status_analyzing": "Starting analysis...",
+        "status_complete": "Done! {count} assets generated.",
+        "status_error": "Error during analysis",
+        "progress_init": "Initializing...",
+        "progress_extract": "Extracting audio...",
+        "progress_transcribe": "Transcribing with Whisper...",
+        "progress_segment": "Segmenting transcript...",
+        "progress_analyze": "Analyzing content & planning assets...",
+        "progress_build": "Building project...",
+        "progress_sync": "Syncing with media library...",
+        "progress_export": "Exporting results...",
+        "progress_done": "Complete!",
+        "log_complete": "✅ Analysis completed successfully!",
+        "log_settings_updated": "⚙️ Settings updated",
+        "log_media_indexed": "📁 Media index updated: {count} files",
+        "error_no_file": "Please select a valid audio/video file first.",
+        "error_analysis_failed": "Analysis failed:\n{error}",
+        "about_text": "AssetList v0.1.0\n\nGenerates precise asset shopping lists for video production.\n\nDrag an audio/video file → Automatic analysis → Ready-to-use asset list.\n\nBuilt with Python + PySide6 + faster-whisper + LLM",
+
+        # Tabs
+        "tab_assets": "📋 Asset List",
+        "tab_markdown": "📝 Markdown",
+        "tab_log": "📜 Log",
+
+        # Asset tree
+        "tree_headers": ["✅", "ID", "Type", "Role", "Priority", "Status", "Description", "Rationale", "Keywords", "Duration", "Sources", "Notes"],
+        "filter_type": "Filter type:",
+        "filter_status": "Status:",
+        "filter_search": "Search:",
+        "filter_search_hint": "Search in description, rationale, keywords, notes...",
+        "filter_missing_only": "Missing only",
+        "summary_text": "Total: {total}  |  ✅ Have: {have}  |  🔴 Need: {need}  |  ❓ No desc: {missing}  |  ⭐ Optional: {optional}",
+        "status_have": "✅ Have",
+        "status_need": "🔴 Need",
+        "status_missing": "❓ No desc",
+        "status_optional": "⭐ Optional",
+
+        # Settings dialog
+        "settings_title": "Analysis Settings",
+        "settings_transcription": "🎙️ Transcription",
+        "settings_llm": "🤖 LLM Analysis",
+        "settings_output": "📁 Output",
+        "setting_whisper_model": "Whisper Model:",
+        "setting_language": "Language (transcription):",
+        "setting_device": "Device:",
+        "setting_compute_type": "Compute Type:",
+        "setting_llm_engine": "LLM Engine:",
+        "setting_ollama_model": "Ollama Model:",
+        "setting_ollama_host": "Ollama Host:",
+        "setting_openai_key": "OpenAI API Key:",
+        "setting_openai_model": "OpenAI Model:",
+        "setting_anthropic_key": "Anthropic API Key:",
+        "setting_anthropic_model": "Anthropic Model:",
+        "setting_project_name": "Project Name:",
+        "setting_output_dir": "Output Directory:",
+        "setting_gen_json": "Generate JSON",
+        "setting_gen_md": "Generate Markdown",
+        "setting_gen_csv": "Generate CSV",
+        "setting_auto_sync": "Auto-sync with media/index.json",
+        "setting_media_index": "Media Index Path:",
+        "setting_ui_language": "UI Language:",
+        "btn_ok": "OK",
+        "btn_cancel": "Cancel",
+
+        # Menu
+        "menu_file": "File",
+        "menu_open": "Open File...",
+        "menu_exit": "Exit",
+        "menu_tools": "Tools",
+        "menu_settings": "Settings...",
+        "menu_scan_media": "Scan Media Folder...",
+        "menu_help": "Help",
+        "menu_about": "About",
+
+        # Dialogs
+        "scan_media_title": "Select Media Folder",
+        "about_title": "About AssetList",
+    },
+    "it": {
+        # Main window
+        "app_title": "AssetList - Pianificatore Asset per Produzione Video",
+        "window_title": "AssetList",
+        "drop_zone_text": "Trascina qui il tuo file audio/video\n\noppure clicca per selezionare",
+        "drop_zone_hint": "Supportati: MP4, MOV, MKV, WebM, AVI, WAV, MP3, M4A, FLAC, OGG, OPUS",
+        "analyze_btn": "🔍 Analizza e Genera Lista Asset",
+        "settings_btn": "⚙️ Impostazioni",
+        "open_output_btn": "📂 Apri Cartella Output",
+        "status_ready": "Pronto. Trascina un file audio/video per iniziare.",
+        "status_file_selected": "File selezionato: {name}\nClicca 'Analizza' per generare la lista asset.",
+        "status_analyzing": "Avvio analisi...",
+        "status_complete": "Completato! {count} asset generati.",
+        "status_error": "Errore durante l'analisi",
+        "progress_init": "Inizializzazione...",
+        "progress_extract": "Estrazione audio...",
+        "progress_transcribe": "Trascrizione con Whisper...",
+        "progress_segment": "Segmentazione transcript...",
+        "progress_analyze": "Analisi contenuto e pianificazione asset...",
+        "progress_build": "Costruzione progetto...",
+        "progress_sync": "Sincronizzazione libreria media...",
+        "progress_export": "Esportazione risultati...",
+        "progress_done": "Completato!",
+        "log_complete": "✅ Analisi completata con successo!",
+        "log_settings_updated": "⚙️ Impostazioni aggiornate",
+        "log_media_indexed": "📁 Indice media aggiornato: {count} file",
+        "error_no_file": "Seleziona prima un file audio/video valido.",
+        "error_analysis_failed": "Analisi fallita:\n{error}",
+        "about_text": "AssetList v0.1.0\n\nGenera liste della spesa precise per la produzione video.\n\nTrascina un file audio/video → Analisi automatica → Lista asset pronta.\n\nBuilt with Python + PySide6 + faster-whisper + LLM",
+
+        # Tabs
+        "tab_assets": "📋 Lista Asset",
+        "tab_markdown": "📝 Markdown",
+        "tab_log": "📜 Log",
+
+        # Asset tree
+        "tree_headers": ["✅", "ID", "Tipo", "Ruolo", "Priorità", "Stato", "Descrizione", "Motivazione", "Parole chiave", "Durata", "Fonti", "Note"],
+        "filter_type": "Filtro tipo:",
+        "filter_status": "Stato:",
+        "filter_search": "Cerca:",
+        "filter_search_hint": "Cerca in descrizione, motivazione, parole chiave, note...",
+        "filter_missing_only": "Solo mancanti",
+        "summary_text": "Totale: {total}  |  ✅ Hai: {have}  |  🔴 Serve: {need}  |  ❓ Senza desc: {missing}  |  ⭐ Opzionali: {optional}",
+        "status_have": "✅ Hai",
+        "status_need": "🔴 Serve",
+        "status_missing": "❓ Desc?",
+        "status_optional": "⭐ Opz.",
+
+        # Settings dialog
+        "settings_title": "Impostazioni Analisi",
+        "settings_transcription": "🎙️ Trascrizione",
+        "settings_llm": "🤖 Analisi LLM",
+        "settings_output": "📁 Output",
+        "setting_whisper_model": "Modello Whisper:",
+        "setting_language": "Lingua (trascrizione):",
+        "setting_device": "Device:",
+        "setting_compute_type": "Compute Type:",
+        "setting_llm_engine": "Motore LLM:",
+        "setting_ollama_model": "Modello Ollama:",
+        "setting_ollama_host": "Host Ollama:",
+        "setting_openai_key": "OpenAI API Key:",
+        "setting_openai_model": "Modello OpenAI:",
+        "setting_anthropic_key": "Anthropic API Key:",
+        "setting_anthropic_model": "Modello Anthropic:",
+        "setting_project_name": "Nome Progetto:",
+        "setting_output_dir": "Cartella Output:",
+        "setting_gen_json": "Genera JSON",
+        "setting_gen_md": "Genera Markdown",
+        "setting_gen_csv": "Genera CSV",
+        "setting_auto_sync": "Sincronizza automaticamente con media/index.json",
+        "setting_media_index": "Percorso media/index.json:",
+        "setting_ui_language": "Lingua interfaccia:",
+        "btn_ok": "OK",
+        "btn_cancel": "Annulla",
+
+        # Menu
+        "menu_file": "File",
+        "menu_open": "Apri file...",
+        "menu_exit": "Esci",
+        "menu_tools": "Strumenti",
+        "menu_settings": "Impostazioni...",
+        "menu_scan_media": "Scansiona cartella media...",
+        "menu_help": "Aiuto",
+        "menu_about": "Informazioni",
+
+        # Dialogs
+        "scan_media_title": "Seleziona cartella media",
+        "about_title": "Informazioni su AssetList",
+    }
+}
+
+
+def tr(key: str, lang: str = "en", **kwargs) -> str:
+    """Get translated string."""
+    t = TRANSLATIONS.get(lang, TRANSLATIONS["en"]).get(key, key)
+    if kwargs:
+        return t.format(**kwargs)
+    return t
+
+
 class DropZone(QFrame):
     """Drag-and-drop zone for audio/video files."""
 
     file_dropped = Signal(Path)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, lang: str = "en"):
         super().__init__(parent)
+        self.lang = lang
         self.setAcceptDrops(True)
         self.setMinimumSize(400, 200)
         self.setFrameStyle(QFrame.Shape.StyledPanel | QFrame.Shadow.Sunken)
@@ -57,18 +249,31 @@ class DropZone(QFrame):
         icon_label.setPixmap(self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay).pixmap(64, 64))
         icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.text_label = QLabel("Trascina qui il tuo file audio/video\n\noppure clicca per selezionare")
+        self.text_label = QLabel(tr("drop_zone_text", lang))
         self.text_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.text_label.setWordWrap(True)
         font = QFont()
         font.setPointSize(12)
         self.text_label.setFont(font)
 
+        self.hint_label = QLabel(tr("drop_zone_hint", lang))
+        self.hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.hint_label.setStyleSheet("color: #888; font-size: 10pt;")
+        self.hint_label.setWordWrap(True)
+
         layout.addWidget(icon_label)
         layout.addWidget(self.text_label)
+        layout.addWidget(self.hint_label)
 
         self.file_path: Path | None = None
         self._drag_active = False
+
+    def set_language(self, lang: str):
+        self.lang = lang
+        self.text_label.setText(tr("drop_zone_text", lang))
+        self.hint_label.setText(tr("drop_zone_hint", lang))
+        if self.file_path:
+            self.text_label.setText(f"📁 {self.file_path.name}\n({self.file_path.stat().st_size / 1e6:.1f} MB)")
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
         if event.mimeData().hasUrls():
@@ -119,7 +324,7 @@ class DropZone(QFrame):
 
     def browse_file(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
-            self, "Seleziona file audio/video",
+            self, tr("menu_open", self.lang),
             "", "Media Files (*.mp4 *.mov *.mkv *.webm *.avi *.wav *.mp3 *.m4a *.flac *.ogg *.opus)"
         )
         if path:
@@ -130,11 +335,12 @@ class DropZone(QFrame):
 class SettingsDialog(QDialog):
     """Settings dialog for pipeline configuration."""
 
-    def __init__(self, config: AnalysisConfig, parent=None):
+    def __init__(self, config: AnalysisConfig, parent=None, lang: str = "en"):
         super().__init__(parent)
-        self.setWindowTitle("Impostazioni Analisi")
+        self.lang = lang
+        self.setWindowTitle(tr("settings_title", lang))
         self.setModal(True)
-        self.resize(500, 600)
+        self.resize(500, 700)
         self.config = config
         self._setup_ui()
 
@@ -150,25 +356,25 @@ class SettingsDialog(QDialog):
         self.whisper_model = QComboBox()
         self.whisper_model.addItems([m.value for m in WhisperModel])
         self.whisper_model.setCurrentText(self.config.whisper_model.value)
-        trans_layout.addRow("Modello Whisper:", self.whisper_model)
+        trans_layout.addRow(tr("setting_whisper_model", self.lang), self.whisper_model)
 
         self.language = QComboBox()
-        self.language.addItems(["auto", "it", "en", "es", "fr", "de", "pt", "zh", "ja", "ko"])
+        self.language.addItems(["auto", "en", "it", "es", "fr", "de", "pt", "zh", "ja", "ko"])
         self.language.setCurrentText(self.config.language or "auto")
         self.language.setEditable(True)
-        trans_layout.addRow("Lingua:", self.language)
+        trans_layout.addRow(tr("setting_language", self.lang), self.language)
 
         self.device = QComboBox()
         self.device.addItems(["auto", "cpu", "cuda"])
         self.device.setCurrentText(self.config.device)
-        trans_layout.addRow("Device:", self.device)
+        trans_layout.addRow(tr("setting_device", self.lang), self.device)
 
         self.compute_type = QComboBox()
         self.compute_type.addItems(["auto", "int8", "float16", "float32"])
         self.compute_type.setCurrentText(self.config.compute_type)
-        trans_layout.addRow("Compute Type:", self.compute_type)
+        trans_layout.addRow(tr("setting_compute_type", self.lang), self.compute_type)
 
-        tabs.addTab(trans_tab, "🎙️ Trascrizione")
+        tabs.addTab(trans_tab, tr("settings_transcription", self.lang))
 
         # LLM tab
         llm_tab = QWidget()
@@ -178,60 +384,66 @@ class SettingsDialog(QDialog):
         self.llm_engine.addItems([e.value for e in LLMEngine])
         self.llm_engine.setCurrentText(self.config.llm_engine.value)
         self.llm_engine.currentTextChanged.connect(self._on_engine_change)
-        llm_layout.addRow("Motore LLM:", self.llm_engine)
+        llm_layout.addRow(tr("setting_llm_engine", self.lang), self.llm_engine)
 
         self.ollama_model = QLineEdit(self.config.ollama_model)
-        llm_layout.addRow("Modello Ollama:", self.ollama_model)
+        llm_layout.addRow(tr("setting_ollama_model", self.lang), self.ollama_model)
 
         self.ollama_host = QLineEdit(self.config.ollama_host)
-        llm_layout.addRow("Host Ollama:", self.ollama_host)
+        llm_layout.addRow(tr("setting_ollama_host", self.lang), self.ollama_host)
 
         self.openai_key = QLineEdit(self.config.openai_api_key or "")
         self.openai_key.setEchoMode(QLineEdit.EchoMode.Password)
-        llm_layout.addRow("OpenAI API Key:", self.openai_key)
+        llm_layout.addRow(tr("setting_openai_key", self.lang), self.openai_key)
 
         self.openai_model = QLineEdit(self.config.openai_model)
-        llm_layout.addRow("Modello OpenAI:", self.openai_model)
+        llm_layout.addRow(tr("setting_openai_model", self.lang), self.openai_model)
 
         self.anthropic_key = QLineEdit(self.config.anthropic_api_key or "")
         self.anthropic_key.setEchoMode(QLineEdit.EchoMode.Password)
-        llm_layout.addRow("Anthropic API Key:", self.anthropic_key)
+        llm_layout.addRow(tr("setting_anthropic_key", self.lang), self.anthropic_key)
 
         self.anthropic_model = QLineEdit(self.config.anthropic_model)
-        llm_layout.addRow("Modello Anthropic:", self.anthropic_model)
+        llm_layout.addRow(tr("setting_anthropic_model", self.lang), self.anthropic_model)
 
-        tabs.addTab(llm_tab, "🤖 LLM Analysis")
+        tabs.addTab(llm_tab, tr("settings_llm", self.lang))
 
         # Output tab
         out_tab = QWidget()
         out_layout = QFormLayout(out_tab)
 
         self.project_name = QLineEdit(self.config.project_name or "")
-        out_layout.addRow("Nome Progetto:", self.project_name)
+        out_layout.addRow(tr("setting_project_name", self.lang), self.project_name)
 
         self.output_dir = QLineEdit(str(self.config.output_dir))
-        out_layout.addRow("Cartella Output:", self.output_dir)
+        out_layout.addRow(tr("setting_output_dir", self.lang), self.output_dir)
 
-        self.gen_json = QCheckBox("Genera JSON")
+        self.gen_json = QCheckBox(tr("setting_gen_json", self.lang))
         self.gen_json.setChecked(self.config.generate_json)
         out_layout.addRow(self.gen_json)
 
-        self.gen_md = QCheckBox("Genera Markdown")
+        self.gen_md = QCheckBox(tr("setting_gen_md", self.lang))
         self.gen_md.setChecked(self.config.generate_markdown)
         out_layout.addRow(self.gen_md)
 
-        self.gen_csv = QCheckBox("Genera CSV")
+        self.gen_csv = QCheckBox(tr("setting_gen_csv", self.lang))
         self.gen_csv.setChecked(self.config.generate_csv)
         out_layout.addRow(self.gen_csv)
 
-        self.auto_sync = QCheckBox("Sincronizza automaticamente con media/index.json")
+        self.auto_sync = QCheckBox(tr("setting_auto_sync", self.lang))
         self.auto_sync.setChecked(self.config.auto_sync)
         out_layout.addRow(self.auto_sync)
 
         self.media_index_path = QLineEdit(str(self.config.media_index_path) if self.config.media_index_path else "")
-        out_layout.addRow("Percorso media/index.json:", self.media_index_path)
+        out_layout.addRow(tr("setting_media_index", self.lang), self.media_index_path)
 
-        tabs.addTab(out_tab, "📁 Output")
+        # UI Language
+        self.ui_language = QComboBox()
+        self.ui_language.addItems(["English", "Italiano"])
+        self.ui_language.setCurrentText("English" if self.config.ui_language == "en" else "Italiano")
+        out_layout.addRow(tr("setting_ui_language", self.lang), self.ui_language)
+
+        tabs.addTab(out_tab, tr("settings_output", self.lang))
 
         layout.addWidget(tabs)
 
@@ -239,6 +451,8 @@ class SettingsDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr("btn_ok", self.lang))
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("btn_cancel", self.lang))
         buttons.accepted.connect(self._accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -278,6 +492,7 @@ class SettingsDialog(QDialog):
         self.config.generate_csv = self.gen_csv.isChecked()
         self.config.auto_sync = self.auto_sync.isChecked()
         self.config.media_index_path = Path(self.media_index_path.text()) if self.media_index_path.text() else None
+        self.config.ui_language = "en" if self.ui_language.currentText() == "English" else "it"
 
         self.accept()
 
@@ -285,9 +500,11 @@ class SettingsDialog(QDialog):
 class AssetTreeWidget(QTreeWidget):
     """Tree widget for displaying assets with filtering."""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, lang: str = "en"):
         super().__init__(parent)
-        self.setHeaderLabels(["✅", "ID", "Tipo", "Ruolo", "Priorità", "Stato", "Descrizione", "Parole chiave", "Durata", "Fonti", "Note"])
+        self.lang = lang
+        headers = TRANSLATIONS[lang]["tree_headers"]
+        self.setHeaderLabels(headers)
         self.setAlternatingRowColors(True)
         self.setRootIsDecorated(False)
         self.setSortingEnabled(True)
@@ -307,45 +524,53 @@ class AssetTreeWidget(QTreeWidget):
         header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)
         header.resizeSection(5, 80)
         header.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(7, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(7, 150)
+        header.setSectionResizeMode(7, QHeaderView.ResizeMode.Stretch)  # Rationale column
         header.setSectionResizeMode(8, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(8, 70)
+        header.resizeSection(8, 150)
         header.setSectionResizeMode(9, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(9, 150)
-        header.setSectionResizeMode(10, QHeaderView.ResizeMode.Stretch)
+        header.resizeSection(9, 70)
+        header.setSectionResizeMode(10, QHeaderView.ResizeMode.Fixed)
+        header.resizeSection(10, 150)
+        header.setSectionResizeMode(11, QHeaderView.ResizeMode.Stretch)
+
+    def set_language(self, lang: str):
+        self.lang = lang
+        headers = TRANSLATIONS[lang]["tree_headers"]
+        self.setHeaderLabels(headers)
 
     def populate(self, assets: list[Asset]):
         self.clear()
         for asset in assets:
             item = QTreeWidgetItem()
-            item.setText(0, "☑️" if asset.status == AssetStatus.HAVE else "☐")
+            checkbox = "☑️" if asset.status == AssetStatus.HAVE else "☐"
+            item.setText(0, checkbox)
             item.setText(1, asset.id)
             item.setText(2, asset.type.value)
             item.setText(3, asset.role.value)
             item.setText(4, asset.priority.value)
             status_text = {
-                AssetStatus.HAVE: "✅ Hai",
-                AssetStatus.NEED: "🔴 Serve",
-                AssetStatus.MISSING_DESC: "❓ Desc?",
-                AssetStatus.OPTIONAL: "⭐ Opz.",
+                AssetStatus.HAVE: tr("status_have", self.lang),
+                AssetStatus.NEED: tr("status_need", self.lang),
+                AssetStatus.MISSING_DESC: tr("status_missing", self.lang),
+                AssetStatus.OPTIONAL: tr("status_optional", self.lang),
             }.get(asset.status, "?")
             item.setText(5, status_text)
             item.setText(6, asset.description)
-            item.setText(7, ", ".join(asset.keywords[:5]))
-            item.setText(8, f"{asset.duration_est:.1f}s")
-            item.setText(9, ", ".join(asset.suggested_sources[:3]))
-            item.setText(10, asset.notes)
+            item.setText(7, asset.rationale)  # Rationale column
+            item.setText(8, ", ".join(asset.keywords[:5]))
+            item.setText(9, f"{asset.duration_est:.1f}s")
+            item.setText(10, ", ".join(asset.suggested_sources[:3]))
+            item.setText(11, asset.notes)
 
             # Color by status
             if asset.status == AssetStatus.HAVE:
-                for col in range(11):
+                for col in range(12):
                     item.setBackground(col, Qt.GlobalColor.green)
             elif asset.status == AssetStatus.NEED:
-                for col in range(11):
+                for col in range(12):
                     item.setBackground(col, Qt.GlobalColor.red)
             elif asset.status == AssetStatus.MISSING_DESC:
-                for col in range(11):
+                for col in range(12):
                     item.setBackground(col, Qt.GlobalColor.yellow)
 
             item.setData(1, Qt.ItemDataRole.UserRole, asset)
@@ -362,7 +587,7 @@ class AssetTreeWidget(QTreeWidget):
             if status_filter and asset.status.value != status_filter:
                 show = False
             if search_text:
-                text = f"{asset.description} {' '.join(asset.keywords)} {asset.notes}".lower()
+                text = f"{asset.description} {asset.rationale} {' '.join(asset.keywords)} {asset.notes}".lower()
                 if search_text.lower() not in text:
                     show = False
 
@@ -397,8 +622,9 @@ class MainWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("AssetList - Lista della Spesa per Video")
-        self.resize(1200, 800)
+        self.lang = "en"  # Default language
+        self.setWindowTitle(TRANSLATIONS[self.lang]["window_title"])
+        self.resize(1400, 850)
         self.config = AnalysisConfig(source_path=Path("."))
         self.project: AssetListProject | None = None
         self.worker: WorkerThread | None = None
@@ -417,25 +643,25 @@ class MainWindow(QMainWindow):
         left_widget = QWidget()
         left_layout = QVBoxLayout(left_widget)
 
-        self.drop_zone = DropZone()
+        self.drop_zone = DropZone(lang=self.lang)
         self.drop_zone.file_dropped.connect(self._on_file_dropped)
         left_layout.addWidget(self.drop_zone)
 
         # Controls
-        controls_group = QGroupBox("Controlli")
+        controls_group = QGroupBox()
         controls_layout = QHBoxLayout(controls_group)
 
-        self.analyze_btn = QPushButton("🔍 Analizza e Genera Lista")
+        self.analyze_btn = QPushButton(tr("analyze_btn", self.lang))
         self.analyze_btn.setEnabled(False)
         self.analyze_btn.clicked.connect(self._start_analysis)
         self.analyze_btn.setMinimumHeight(40)
         controls_layout.addWidget(self.analyze_btn)
 
-        self.settings_btn = QPushButton("⚙️ Impostazioni")
+        self.settings_btn = QPushButton(tr("settings_btn", self.lang))
         self.settings_btn.clicked.connect(self._show_settings)
         controls_layout.addWidget(self.settings_btn)
 
-        self.open_output_btn = QPushButton("📂 Apri Cartella Output")
+        self.open_output_btn = QPushButton(tr("open_output_btn", self.lang))
         self.open_output_btn.setEnabled(False)
         self.open_output_btn.clicked.connect(self._open_output_folder)
         controls_layout.addWidget(self.open_output_btn)
@@ -448,7 +674,7 @@ class MainWindow(QMainWindow):
         self.progress_bar.setTextVisible(True)
         left_layout.addWidget(self.progress_bar)
 
-        self.status_label = QLabel("Pronto. Trascina un file audio/video per iniziare.")
+        self.status_label = QLabel(tr("status_ready", self.lang))
         self.status_label.setWordWrap(True)
         left_layout.addWidget(self.status_label)
 
@@ -464,34 +690,34 @@ class MainWindow(QMainWindow):
 
         # Filter bar
         filter_layout = QHBoxLayout()
-        filter_layout.addWidget(QLabel("Filtro tipo:"))
+        filter_layout.addWidget(QLabel(tr("filter_type", self.lang)))
         self.type_filter = QComboBox()
-        self.type_filter.addItem("Tutti", "")
+        self.type_filter.addItem(tr("filter_type", self.lang).replace(":", ""), "")
         self.type_filter.addItems([t.value for t in AssetType])
         self.type_filter.currentTextChanged.connect(self._apply_filters)
         filter_layout.addWidget(self.type_filter)
 
-        filter_layout.addWidget(QLabel("Stato:"))
+        filter_layout.addWidget(QLabel(tr("filter_status", self.lang)))
         self.status_filter = QComboBox()
-        self.status_filter.addItem("Tutti", "")
+        self.status_filter.addItem(tr("filter_status", self.lang).replace(":", ""), "")
         self.status_filter.addItems([s.value for s in AssetStatus])
         self.status_filter.currentTextChanged.connect(self._apply_filters)
         filter_layout.addWidget(self.status_filter)
 
-        filter_layout.addWidget(QLabel("Cerca:"))
+        filter_layout.addWidget(QLabel(tr("filter_search", self.lang)))
         self.search_box = QLineEdit()
-        self.search_box.setPlaceholderText("Cerca in descrizione, parole chiave, note...")
+        self.search_box.setPlaceholderText(tr("filter_search_hint", self.lang))
         self.search_box.textChanged.connect(self._apply_filters)
         filter_layout.addWidget(self.search_box)
 
-        self.show_missing_only = QCheckBox("Solo mancanti")
+        self.show_missing_only = QCheckBox(tr("filter_missing_only", self.lang))
         self.show_missing_only.toggled.connect(self._apply_filters)
         filter_layout.addWidget(self.show_missing_only)
 
         filter_layout.addStretch()
         assets_layout.addLayout(filter_layout)
 
-        self.asset_tree = AssetTreeWidget()
+        self.asset_tree = AssetTreeWidget(lang=self.lang)
         assets_layout.addWidget(self.asset_tree)
 
         # Summary labels
@@ -499,62 +725,85 @@ class MainWindow(QMainWindow):
         self.summary_label.setStyleSheet("font-weight: bold; padding: 5px;")
         assets_layout.addWidget(self.summary_label)
 
-        self.tabs.addTab(assets_widget, "📋 Lista Asset")
+        self.tabs.addTab(assets_widget, tr("tab_assets", self.lang))
 
         # Markdown tab
         self.md_view = QTextEdit()
         self.md_view.setReadOnly(True)
         self.md_view.setFont(QFont("Monospace", 10))
-        self.tabs.addTab(self.md_view, "📝 Markdown")
+        self.tabs.addTab(self.md_view, tr("tab_markdown", self.lang))
 
         # Log tab
         self.log_view = QTextEdit()
         self.log_view.setReadOnly(True)
         self.log_view.setFont(QFont("Monospace", 9))
-        self.tabs.addTab(self.log_view, "📜 Log")
+        self.tabs.addTab(self.log_view, tr("tab_log", self.lang))
 
         top_splitter.addWidget(self.tabs)
-        top_splitter.setSizes([450, 750])
+        top_splitter.setSizes([450, 950])
 
         layout.addWidget(top_splitter)
 
     def _setup_menu(self):
         menubar = self.menuBar()
 
-        file_menu = menubar.addMenu("File")
-        open_action = QAction("Apri file...", self)
+        file_menu = menubar.addMenu(tr("menu_file", self.lang))
+        open_action = QAction(tr("menu_open", self.lang), self)
         open_action.triggered.connect(self.drop_zone.browse_file)
         file_menu.addAction(open_action)
 
         file_menu.addSeparator()
-        exit_action = QAction("Esci", self)
+        exit_action = QAction(tr("menu_exit", self.lang), self)
         exit_action.triggered.connect(self.close)
         file_menu.addAction(exit_action)
 
-        tools_menu = menubar.addMenu("Strumenti")
-        settings_action = QAction("Impostazioni...", self)
+        tools_menu = menubar.addMenu(tr("menu_tools", self.lang))
+        settings_action = QAction(tr("menu_settings", self.lang), self)
         settings_action.triggered.connect(self._show_settings)
         tools_menu.addAction(settings_action)
 
-        scan_media_action = QAction("Scansiona cartella media...", self)
+        scan_media_action = QAction(tr("menu_scan_media", self.lang), self)
         scan_media_action.triggered.connect(self._scan_media_folder)
         tools_menu.addAction(scan_media_action)
 
-        help_menu = menubar.addMenu("Aiuto")
-        about_action = QAction("Informazioni", self)
+        help_menu = menubar.addMenu(tr("menu_help", self.lang))
+        about_action = QAction(tr("menu_about", self.lang), self)
         about_action.triggered.connect(self._show_about)
         help_menu.addAction(about_action)
+
+    def _update_ui_language(self):
+        """Update all UI text to current language."""
+        self.setWindowTitle(TRANSLATIONS[self.lang]["window_title"])
+        self.drop_zone.set_language(self.lang)
+        self.analyze_btn.setText(tr("analyze_btn", self.lang))
+        self.settings_btn.setText(tr("settings_btn", self.lang))
+        self.open_output_btn.setText(tr("open_output_btn", self.lang))
+        self.status_label.setText(tr("status_ready", self.lang))
+        self.tabs.setTabText(0, tr("tab_assets", self.lang))
+        self.tabs.setTabText(1, tr("tab_markdown", self.lang))
+        self.tabs.setTabText(2, tr("tab_log", self.lang))
+        self.asset_tree.set_language(self.lang)
+        self.type_filter.setItemText(0, tr("filter_type", self.lang).replace(":", ""))
+        self.status_filter.setItemText(0, tr("filter_status", self.lang).replace(":", ""))
+        self.search_box.setPlaceholderText(tr("filter_search_hint", self.lang))
+        self.show_missing_only.setText(tr("filter_missing_only", self.lang))
+        self._rebuild_menus()
+
+    def _rebuild_menus(self):
+        menubar = self.menuBar()
+        menubar.clear()
+        self._setup_menu()
 
     @Slot(Path)
     def _on_file_dropped(self, path: Path):
         self.config.source_path = path
         self.analyze_btn.setEnabled(True)
-        self.status_label.setText(f"File selezionato: {path.name}\nClicca 'Analizza' per generare la lista asset.")
+        self.status_label.setText(tr("status_file_selected", self.lang, name=path.name))
         self.tabs.setCurrentIndex(0)
 
     def _start_analysis(self):
         if not self.config.source_path or not self.config.source_path.exists():
-            QMessageBox.warning(self, "Errore", "Seleziona prima un file audio/video valido.")
+            QMessageBox.warning(self, "Error", tr("error_no_file", self.lang))
             return
 
         # Disable UI during analysis
@@ -563,7 +812,7 @@ class MainWindow(QMainWindow):
         self.settings_btn.setEnabled(False)
         self.progress_bar.setVisible(True)
         self.progress_bar.setValue(0)
-        self.status_label.setText("Avvio analisi...")
+        self.status_label.setText(tr("status_analyzing", self.lang))
         self.log_view.clear()
 
         # Create pipeline
@@ -592,10 +841,23 @@ class MainWindow(QMainWindow):
 
     @Slot(str, float)
     def _on_progress(self, message: str, progress: float):
+        # Map internal progress messages to translated ones
+        msg_map = {
+            "Initializing...": tr("progress_init", self.lang),
+            "Extracting audio...": tr("progress_extract", self.lang),
+            "Transcribing with Whisper...": tr("progress_transcribe", self.lang),
+            "Segmenting transcript...": tr("progress_segment", self.lang),
+            "Analyzing content & planning assets...": tr("progress_analyze", self.lang),
+            "Building project...": tr("progress_build", self.lang),
+            "Syncing with media library...": tr("progress_sync", self.lang),
+            "Exporting results...": tr("progress_export", self.lang),
+            "Complete!": tr("progress_done", self.lang),
+        }
+        display_msg = msg_map.get(message, message)
         self.progress_bar.setValue(int(progress * 100))
-        self.progress_bar.setFormat(f"{message} (%p%)")
-        self.status_label.setText(message)
-        self.log_view.append(f"[{progress*100:.0f}%] {message}")
+        self.progress_bar.setFormat(f"{display_msg} (%p%)")
+        self.status_label.setText(display_msg)
+        self.log_view.append(f"[{progress*100:.0f}%] {display_msg}")
         self.log_view.ensureCursorVisible()
 
     @Slot(object)
@@ -607,8 +869,8 @@ class MainWindow(QMainWindow):
         self.settings_btn.setEnabled(True)
         self.progress_bar.setVisible(False)
         self.open_output_btn.setEnabled(True)
-        self.status_label.setText(f"Completato! {project.summary.get('total_assets', 0)} asset generati.")
-        self.log_view.append("✅ Analisi completata con successo!")
+        self.status_label.setText(tr("status_complete", self.lang, count=project.summary.get('total_assets', 0)))
+        self.log_view.append(tr("log_complete", self.lang))
 
     @Slot(str)
     def _on_error(self, error: str):
@@ -616,22 +878,22 @@ class MainWindow(QMainWindow):
         self.drop_zone.setEnabled(True)
         self.settings_btn.setEnabled(True)
         self.progress_bar.setVisible(False)
-        self.status_label.setText("Errore durante l'analisi")
-        self.log_view.append(f"❌ ERRORE: {error}")
-        QMessageBox.critical(self, "Errore", f"Analisi fallita:\n{error}")
+        self.status_label.setText(tr("status_error", self.lang))
+        self.log_view.append(f"❌ ERROR: {error}")
+        QMessageBox.critical(self, "Error", tr("error_analysis_failed", self.lang, error=error))
 
     def _display_results(self, project: AssetListProject):
         # Populate asset tree
         self.asset_tree.populate(project.assets)
 
         # Update summary
-        self.summary_label.setText(
-            f"Totale: {project.summary.get('total_assets', 0)}  |  "
-            f"✅ Hai: {project.summary.get('have', 0)}  |  "
-            f"🔴 Serve: {project.summary.get('need', 0)}  |  "
-            f"❓ Senza desc: {project.summary.get('missing_descriptions', 0)}  |  "
-            f"⭐ Opzionali: {project.summary.get('optional', 0)}"
-        )
+        self.summary_label.setText(tr("summary_text", self.lang,
+            total=project.summary.get('total_assets', 0),
+            have=project.summary.get('have', 0),
+            need=project.summary.get('need', 0),
+            missing=project.summary.get('missing_descriptions', 0),
+            optional=project.summary.get('optional', 0)
+        ))
 
         # Load markdown
         md_path = self.config.output_dir / project.project / "assetlist.md"
@@ -651,18 +913,23 @@ class MainWindow(QMainWindow):
         self.asset_tree.filter_assets(type_filter, status_filter, search_text)
 
     def _show_settings(self):
-        dialog = SettingsDialog(self.config, self)
+        dialog = SettingsDialog(self.config, self, self.lang)
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            self.log_view.append("⚙️ Impostazioni aggiornate")
+            # Check if language changed
+            new_lang = self.config.ui_language
+            if new_lang != self.lang:
+                self.lang = new_lang
+                self._update_ui_language()
+            self.log_view.append(tr("log_settings_updated", self.lang))
 
     def _scan_media_folder(self):
-        folder = QFileDialog.getExistingDirectory(self, "Seleziona cartella media")
+        folder = QFileDialog.getExistingDirectory(self, tr("scan_media_title", self.lang))
         if folder:
             from ..core.media_index import create_default_index
             media_dir = Path(folder)
             index = create_default_index(media_dir)
             self.config.media_index_path = media_dir / "index.json"
-            self.log_view.append(f"📁 Indice media aggiornato: {len(index._index.get('files', []))} file")
+            self.log_view.append(tr("log_media_indexed", self.lang, count=len(index._index.get('files', []))))
 
     def _open_output_folder(self):
         if self.project:
@@ -678,11 +945,8 @@ class MainWindow(QMainWindow):
                 subprocess.run(["xdg-open", str(output_dir)])
 
     def _show_about(self):
-        QMessageBox.about(self, "AssetList", 
-            "AssetList v0.1.0\n\n"
-            "Genera liste della spesa precise per la produzione video.\n\n"
-            "Trascina un file audio/video → Analisi automatica → Lista asset pronta.\n\n"
-            "Built with Python + PySide6 + faster-whisper + LLM")
+        QMessageBox.about(self, tr("about_title", self.lang),
+            tr("about_text", self.lang))
 
 
 def main():

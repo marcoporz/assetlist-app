@@ -21,10 +21,10 @@ pip install -q -r requirements.txt
 
 # Check ffmpeg
 if ! command -v ffmpeg &> /dev/null; then
-    echo "⚠️  ffmpeg non trovato. Installalo con: brew install ffmpeg"
+    echo "⚠️  ffmpeg not found. Install with: brew install ffmpeg"
     exit 1
 fi
 
 # Launch GUI
-echo "🚀 Avvio AssetList GUI..."
+echo "🚀 Starting AssetList GUI..."
 python run.py

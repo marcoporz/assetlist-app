@@ -163,8 +163,8 @@ class AssetListPipeline:
         # Assets table
         lines.append("## Assets")
         lines.append("")
-        lines.append("| ✅ | ID | Type | Role | Priority | Status | Description | Keywords | Duration | Sources | Notes |")
-        lines.append("|---|---|---|---|---|---|---|---|---|---|---|")
+        lines.append("| ✅ | ID | Type | Role | Priority | Status | Description | Rationale | Keywords | Duration | Sources | Notes |")
+        lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
 
         for asset in project.assets:
             checkbox = "☑️" if asset.status == AssetStatus.HAVE else "☐"
@@ -177,7 +177,7 @@ class AssetListPipeline:
 
             lines.append(
                 f"| {checkbox} | {asset.id} | {asset.type.value} | {asset.role.value} | "
-                f"{asset.priority.value} | {status_icon} | {asset.description[:80]} | "
+                f"{asset.priority.value} | {status_icon} | {asset.description[:80]} | {asset.rationale[:80]} | "
                 f"{', '.join(asset.keywords[:3])} | {asset.duration_est:.1f}s | "
                 f"{', '.join(asset.suggested_sources[:2])} | {asset.notes[:40]} |"
             )
@@ -189,7 +189,7 @@ class AssetListPipeline:
 
         fieldnames = [
             "project", "segment_id", "segment_start", "segment_end", "segment_text",
-            "asset_id", "type", "role", "description", "keywords",
+            "asset_id", "type", "role", "description", "rationale", "keywords",
             "duration_est", "priority", "status", "suggested_sources", "notes", "local_path"
         ]
 
@@ -209,6 +209,7 @@ class AssetListPipeline:
                         "type": asset.type.value,
                         "role": asset.role.value,
                         "description": asset.description,
+                        "rationale": asset.rationale,
                         "keywords": "; ".join(asset.keywords),
                         "duration_est": f"{asset.duration_est:.2f}",
                         "priority": asset.priority.value,

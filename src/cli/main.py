@@ -18,39 +18,33 @@ from ..core.pipeline import create_pipeline
 console = Console()
 
 
-def progress_callback(message: str, progress: float):
-    """Callback for CLI progress (handled by rich Progress context)."""
-    # This will be called from the pipeline, but we use rich Progress instead
-    pass
-
-
 @click.group()
 @click.version_option(version="0.1.0")
 def cli():
-    """AssetList - Genera liste della spesa precise per produzione video."""
+    """AssetList - Generate precise asset shopping lists for video production."""
     pass
 
 
 @cli.command()
 @click.argument("source", type=click.Path(exists=True, path_type=Path))
-@click.option("--whisper-model", type=click.Choice([m.value for m in WhisperModel]), default="small", help="Modello Whisper")
-@click.option("--language", default=None, help="Lingua (auto, it, en, ...)")
-@click.option("--device", type=click.Choice(["auto", "cpu", "cuda"]), default="auto", help="Device per Whisper")
+@click.option("--whisper-model", type=click.Choice([m.value for m in WhisperModel]), default="small", help="Whisper model")
+@click.option("--language", default=None, help="Language (auto, en, it, ...)")
+@click.option("--device", type=click.Choice(["auto", "cpu", "cuda"]), default="auto", help="Device for Whisper")
 @click.option("--compute-type", type=click.Choice(["auto", "int8", "float16", "float32"]), default="auto", help="Compute type")
-@click.option("--llm-engine", type=click.Choice([e.value for e in LLMEngine]), default="ollama", help="Motore LLM")
-@click.option("--ollama-model", default="llama3.1:8b", help="Modello Ollama")
-@click.option("--ollama-host", default="http://localhost:11434", help="Host Ollama")
+@click.option("--llm-engine", type=click.Choice([e.value for e in LLMEngine]), default="ollama", help="LLM Engine")
+@click.option("--ollama-model", default="llama3.1:8b", help="Ollama Model")
+@click.option("--ollama-host", default="http://localhost:11434", help="Ollama Host")
 @click.option("--openai-key", envvar="OPENAI_API_KEY", help="OpenAI API Key")
-@click.option("--openai-model", default="gpt-4o-mini", help="Modello OpenAI")
+@click.option("--openai-model", default="gpt-4o-mini", help="OpenAI Model")
 @click.option("--anthropic-key", envvar="ANTHROPIC_API_KEY", help="Anthropic API Key")
-@click.option("--anthropic-model", default="claude-3-haiku-20240307", help="Modello Anthropic")
-@click.option("--project-name", default=None, help="Nome progetto (default: nome file)")
-@click.option("--output-dir", type=click.Path(path_type=Path), default=Path("projects"), help="Cartella output")
-@click.option("--media-index", type=click.Path(path_type=Path), default=None, help="Percorso media/index.json")
-@click.option("--no-auto-sync", is_flag=True, help="Disabilita sync automatico media index")
-@click.option("--no-json", is_flag=True, help="Non generare JSON")
-@click.option("--no-md", is_flag=True, help="Non generare Markdown")
-@click.option("--no-csv", is_flag=True, help="Non generare CSV")
+@click.option("--anthropic-model", default="claude-3-haiku-20240307", help="Anthropic Model")
+@click.option("--project-name", default=None, help="Project name (default: file name)")
+@click.option("--output-dir", type=click.Path(path_type=Path), default=Path("projects"), help="Output directory")
+@click.option("--media-index", type=click.Path(path_type=Path), default=None, help="Path to media/index.json")
+@click.option("--no-auto-sync", is_flag=True, help="Disable auto media index sync")
+@click.option("--no-json", is_flag=True, help="Don't generate JSON")
+@click.option("--no-md", is_flag=True, help="Don't generate Markdown")
+@click.option("--no-csv", is_flag=True, help="Don't generate CSV")
 def analyze(
     source: Path,
     whisper_model: str,
@@ -72,8 +66,8 @@ def analyze(
     no_md: bool,
     no_csv: bool,
 ):
-    """Analizza un file audio/video e genera la lista asset."""
-    console.print(f"[bold cyan]AssetList[/bold cyan] - Analisi: [green]{source.name}[/green]")
+    """Analyze an audio/video file and generate the asset list."""
+    console.print(f"[bold cyan]AssetList[/bold cyan] - Analyzing: [green]{source.name}[/green]")
 
     config = AnalysisConfig(
         source_path=source,
@@ -120,7 +114,7 @@ def analyze(
         TimeElapsedColumn(),
         console=console,
     ) as progress:
-        task = progress.add_task("Inizializzazione...", total=100)
+        task = progress.add_task("Initializing...", total=100)
 
         def update_progress(msg: str, pct: float):
             progress.update(task, description=msg, completed=pct * 100)
@@ -130,37 +124,37 @@ def analyze(
         try:
             project = pipeline.run()
         except Exception as e:
-            console.print(f"[bold red]Errore:[/bold red] {e}")
+            console.print(f"[bold red]Error:[/bold red] {e}")
             sys.exit(1)
 
     # Summary
-    console.print("\n[bold green]✅ Completato![/bold green]")
-    console.print(f"Progetto: [cyan]{project.project}[/cyan]")
-    console.print(f"Asset totali: {project.summary.get('total_assets', 0)}")
-    console.print(f"  ✅ Hai: {project.summary.get('have', 0)}")
-    console.print(f"  🔴 Serve: {project.summary.get('need', 0)}")
-    console.print(f"  ❓ Senza descrizione: {project.summary.get('missing_descriptions', 0)}")
-    console.print(f"  ⭐ Opzionali: {project.summary.get('optional', 0)}")
+    console.print("\n[bold green]✅ Done![/bold green]")
+    console.print(f"Project: [cyan]{project.project}[/cyan]")
+    console.print(f"Total assets: {project.summary.get('total_assets', 0)}")
+    console.print(f"  ✅ Have: {project.summary.get('have', 0)}")
+    console.print(f"  🔴 Need: {project.summary.get('need', 0)}")
+    console.print(f"  ❓ Missing description: {project.summary.get('missing_descriptions', 0)}")
+    console.print(f"  ⭐ Optional: {project.summary.get('optional', 0)}")
     console.print(f"\nOutput in: [cyan]{output_dir / project.project}[/cyan]")
 
 
 @cli.command()
 @click.argument("media_dir", type=click.Path(exists=True, file_okay=False, path_type=Path))
-@click.option("--index-name", default="index.json", help="Nome file indice")
+@click.option("--index-name", default="index.json", help="Index file name")
 def scan(media_dir: Path, index_name: str):
-    """Scansiona una cartella media e crea/aggiorna index.json."""
+    """Scan a media folder and create/update index.json."""
     from ..core.media_index import MediaIndex
 
     index_path = media_dir / index_name
     index = MediaIndex(index_path)
     index.scan_directory(media_dir)
-    console.print(f"[green]Indice aggiornato:[/green] {index_path} ({len(index._index.get('files', []))} file)")
+    console.print(f"[green]Index updated:[/green] {index_path} ({len(index._index.get('files', []))} files)")
 
 
 @cli.command()
 @click.argument("project_dir", type=click.Path(exists=True, file_okay=False, path_type=Path))
 def open_output(project_dir: Path):
-    """Apre la cartella output del progetto."""
+    """Open the project output folder."""
     import subprocess
     import sys
 
@@ -171,7 +165,7 @@ def open_output(project_dir: Path):
         os.startfile(project_dir)
     else:
         subprocess.run(["xdg-open", str(project_dir)])
-    console.print(f"[green]Aperto:[/green] {project_dir}")
+    console.print(f"[green]Opened:[/green] {project_dir}")
 
 
 if __name__ == "__main__":

@@ -50,6 +50,7 @@ For EACH asset, specify:
 - type: clip | image | logo | png | sfx | music | footage
 - role: broll | aroll | overlay | transition | background | face
 - description: PRECISE, actionable description (e.g., "Terminal showing 'npm run build' command with success output" NOT "coding footage")
+- rationale: WHY this asset is needed at this EXACT timestamp - what the speaker is saying that makes this visual necessary (e.g., "Speaker says 'as you can see the build succeeds' - need to show the success message on screen")
 - keywords: 3-5 search terms for stock sites (Pexels, Pixabay, Unsplash, Storyblocks)
 - duration_est: estimated seconds needed
 - priority: high | medium | low
@@ -62,6 +63,7 @@ Return JSON array only:
     "type": "clip",
     "role": "broll",
     "description": "Precise description",
+    "rationale": "Speaker says X at this moment, so we need to show Y",
     "keywords": ["kw1", "kw2", "kw3"],
     "duration_est": 4.5,
     "priority": "high",
@@ -239,6 +241,7 @@ Duration: {segment.end - segment.start:.1f}s"""
                     type=AssetType(ad.get("type", "clip")),
                     role=AssetRole(ad.get("role", "broll")),
                     description=ad.get("description", ""),
+                    rationale=ad.get("rationale", ""),
                     keywords=ad.get("keywords", []),
                     duration_est=float(ad.get("duration_est", segment.end - segment.start)),
                     priority=Priority(ad.get("priority", "medium")),
@@ -267,6 +270,7 @@ Duration: {segment.end - segment.start:.1f}s"""
                 type=AssetType.CLIP,
                 role=AssetRole.BROLL,
                 description=f"Visual demonstration of: {segment.text[:80]}",
+                rationale=f"Speaker is explaining/demonstrating: '{segment.text[:100]}' - visual needed to illustrate",
                 keywords=[segment.topic.split()[0]] if segment.topic else ["generic"],
                 duration_est=duration,
                 priority=Priority.HIGH,
@@ -279,6 +283,7 @@ Duration: {segment.end - segment.start:.1f}s"""
                 type=AssetType.IMAGE,
                 role=AssetRole.OVERLAY,
                 description="Side-by-side comparison graphic",
+                rationale="Speaker is comparing options - visual comparison helps viewer understand differences",
                 keywords=["comparison", "vs", "split screen"],
                 duration_est=duration,
                 priority=Priority.HIGH,
@@ -292,6 +297,7 @@ Duration: {segment.end - segment.start:.1f}s"""
                 type=AssetType.FOOTAGE,
                 role=AssetRole.FACE,
                 description="Talking head / face camera",
+                rationale="Speaker is addressing audience directly - face builds connection and trust",
                 keywords=["talking head", "person speaking"],
                 duration_est=duration,
                 priority=Priority.MEDIUM,

@@ -21,7 +21,7 @@ pip install -q -r requirements.txt
 
 # Check ffmpeg
 if ! command -v ffmpeg &> /dev/null; then
-    echo "⚠️  ffmpeg non trovato. Installalo con:"
+    echo "⚠️  ffmpeg not found. Install with:"
     echo "  Ubuntu/Debian: sudo apt install ffmpeg"
     echo "  Arch: sudo pacman -S ffmpeg"
     echo "  Fedora: sudo dnf install ffmpeg"
@@ -29,5 +29,5 @@ if ! command -v ffmpeg &> /dev/null; then
 fi
 
 # Launch GUI
-echo "🚀 Avvio AssetList GUI..."
+echo "🚀 Starting AssetList GUI..."
 python run.py
