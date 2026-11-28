@@ -151,27 +151,6 @@ ANTHROPIC_API_KEY=sk-ant-...
 OLLAMA_HOST=http://localhost:11434
 ```
 
-## 🔧 Integrazione con `shorts-studio`
-
-AssetList genera la **lista della spesa**. `shorts-studio` fa il **montaggio**.
-
-```bash
-# 1. AssetList genera la lista
-python run.py  # → projects/mio-video/assetlist.json
-
-# 2. Tu scarichi/crei gli asset mancanti e li metti in media/
-#    (rispettando i path suggeriti o aggiornando media/index.json)
-
-# 3. Converte assetlist.json → shotlist.json (manuale o script futuro)
-#    projects/mio-video/shotlist.json
-
-# 4. shorts-studio fa il resto
-cd ../shorts-studio
-.venv/bin/python scripts/shorts.py validate mio-video
-.venv/bin/python scripts/shorts.py placeholders mio-video
-.venv/bin/python scripts/shorts.py lua mio-video
-```
-
 ## 🏗️ Architettura
 
 ![AssetList Pipeline](resources/workflow-diagram.png)
