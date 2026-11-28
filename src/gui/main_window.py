@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt, QThread, Signal, Slot, QSize, QUrl
+from PySide6.QtCore import Qt, QThread, Signal, Slot, QSize, QUrl, QTimer
 from PySide6.QtGui import QAction, QDragEnterEvent, QDropEvent, QIcon, QFont, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -854,11 +854,16 @@ class MainWindow(QMainWindow):
             "Complete!": tr("progress_done", self.lang),
         }
         display_msg = msg_map.get(message, message)
-        self.progress_bar.setValue(int(progress * 100))
-        self.progress_bar.setFormat(f"{display_msg} (%p%)")
-        self.status_label.setText(display_msg)
-        self.log_view.append(f"[{progress*100:.0f}%] {display_msg}")
-        self.log_view.ensureCursorVisible()
+
+        # Defer UI updates to avoid recursive repaint issues
+        def update_ui():
+            self.progress_bar.setValue(int(progress * 100))
+            self.progress_bar.setFormat(f"{display_msg} (%p%)")
+            self.status_label.setText(display_msg)
+            self.log_view.append(f"[{progress*100:.0f}%] {display_msg}")
+            self.log_view.ensureCursorVisible()
+
+        QTimer.singleShot(0, update_ui)
 
     @Slot(object)
     def _on_finished(self, project: AssetListProject):

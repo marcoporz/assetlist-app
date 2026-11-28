@@ -13,6 +13,7 @@ from .media_index import MediaIndex, create_default_index
 from .models import (
     AnalysisConfig,
     AssetListProject,
+    AssetStatus,
     LLMEngine,
     WhisperModel,
 )
@@ -90,8 +91,11 @@ class AssetListPipeline:
                 language=transcription.language,
                 created_at=datetime.now().isoformat(),
                 config=self.config,
-                segments=segments,
+                # Don't pass segments here; use add_segment to properly populate flat assets list
             )
+            # Populate flat assets list from segments
+            for segment in segments:
+                project.add_segment(segment)
             project.recompute_summary()
 
             # Step 6: Sync with media index
@@ -141,7 +145,7 @@ class AssetListPipeline:
             f"**Duration:** {project.source_duration:.1f}s  ",
             f"**Language:** {project.language}  ",
             f"**Created:** {project.created_at}  ",
-            f"**LLM Engine:** {project.config.llm_engine.value}  ",
+            f"**LLM Engine:** {project.config.llm_engine.value if hasattr(project.config.llm_engine, 'value') else project.config.llm_engine}  ",
             "",
             "## Summary",
             f"- **Total assets:** {project.summary.get('total_assets', 0)}",

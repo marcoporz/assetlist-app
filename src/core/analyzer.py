@@ -86,16 +86,20 @@ class LLMAnalyzer:
         return self._client
 
     def _call_ollama(self, model: str, system: str, user: str) -> str:
-        client = self._get_ollama_client()
-        response = client.chat(
-            model=model,
-            messages=[
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-            options={"temperature": 0.3, "num_predict": 1024},
-        )
-        return response["message"]["content"]
+        try:
+            client = self._get_ollama_client()
+            response = client.chat(
+                model=model,
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+                options={"temperature": 0.3, "num_predict": 1024},
+            )
+            return response["message"]["content"]
+        except Exception as e:
+            logger.warning(f"Ollama call failed: {e}")
+            raise
 
     def _call_openai(self, system: str, user: str) -> str:
         if not self.config.openai_api_key:
@@ -136,9 +140,21 @@ class LLMAnalyzer:
         resp.raise_for_status()
         return resp.json()["content"][0]["text"]
 
+    def _check_ollama_available(self) -> bool:
+        """Check if Ollama server is reachable."""
+        try:
+            import requests
+            resp = requests.get(f"{self.config.ollama_host}/api/tags", timeout=2)
+            return resp.status_code == 200
+        except Exception:
+            return False
+
     def _call_llm(self, system: str, user: str) -> str:
         engine = self.config.llm_engine
         if engine == LLMEngine.OLLAMA:
+            if not self._check_ollama_available():
+                logger.warning("Ollama not available, falling back to heuristics")
+                raise RuntimeError("Ollama not available")
             return self._call_ollama(self.config.ollama_model, system, user)
         elif engine == LLMEngine.OPENAI:
             return self._call_openai(system, user)

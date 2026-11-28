@@ -26,7 +26,9 @@ class Transcriber:
     def _get_model(self) -> WhisperModel:
         """Lazy-load Whisper model."""
         if self._model is None:
-            model_name = self.config.whisper_model.value
+            # Handle both enum and string (pydantic use_enum_values=True can coerce)
+            whisper_model = self.config.whisper_model
+            model_name = whisper_model.value if hasattr(whisper_model, 'value') else whisper_model
             device = self.config.device
             compute_type = self.config.compute_type
 
