@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Background -->
+  <rect width="256" height="256" rx="32" fill="#1e1e2e"/>
+
+  <!-- Clipboard base -->
+  <rect x="56" y="48" width="144" height="160" rx="8" fill="#2d2d44" stroke="#4a4a6a" stroke-width="2"/>
+
+  <!-- Clipboard clip -->
+  <rect x="104" y="24" width="48" height="28" rx="4" fill="#3d3d5c" stroke="#4a4a6a" stroke-width="2"/>
+
+  <!-- Checkmark list items -->
+  <g fill="#a6e3a1" font-family="system-ui" font-size="18" font-weight="bold">
+    <text x="76" y="88">✓</text>
+    <text x="76" y="120">✓</text>
+    <text x="76" y="152">○</text>
+    <text x="76" y="184">○</text>
+  </g>
+
+  <!-- Text lines on right side of clipboard -->
+  <g stroke="#6c6c8c" stroke-width="3" stroke-linecap="round">
+    <line x1="140" y1="84" x2="188" y2="84"/>
+    <line x1="140" y1="116" x2="176" y2="116"/>
+    <line x1="140" y1="148" x2="192" y2="148"/>
+    <line x1="140" y1="180" x2="168" y2="180"/>
+  </g>
+
+  <!-- Video film strip decoration -->
+  <g transform="translate(200, 48)" fill="#fab387">
+    <rect x="0" y="0" width="32" height="40" rx="2"/>
+    <rect x="0" y="50" width="32" height="40" rx="2"/>
+    <rect x="0" y="100" width="32" height="40" rx="2"/>
+    <circle cx="4" cy="4" r="2" fill="#1e1e2e"/>
+    <circle cx="28" cy="4" r="2" fill="#1e1e2e"/>
+    <circle cx="4" cy="36" r="2" fill="#1e1e2e"/>
+    <circle cx="28" cy="36" r="2" fill="#1e1e2e"/>
+    <circle cx="4" cy="54" r="2" fill="#1e1e2e"/>
+    <circle cx="28" cy="54" r="2" fill="#1e1e2e"/>
+    <circle cx="4" cy="86" r="2" fill="#1e1e2e"/>
+    <circle cx="28" cy="86" r="2" fill="#1e1e2e"/>
+    <circle cx="4" cy="104" r="2" fill="#1e1e2e"/>
+    <circle cx="28" cy="104" r="2" fill="#1e1e2e"/>
+    <circle cx="4" cy="136" r="2" fill="#1e1e2e"/>
+    <circle cx="28" cy="136" r="2" fill="#1e1e2e"/>
+  </g>
+
+  <!-- Audio wave decoration -->
+  <g transform="translate(8, 200)" fill="#89b4fa">
+    <rect x="0" y="16" width="6" height="24" rx="1"/>
+    <rect x="10" y="8" width="6" height="32" rx="1"/>
+    <rect x="20" y="20" width="6" height="20" rx="1"/>
+    <rect x="30" y="4" width="6" height="36" rx="1"/>
+    <rect x="40" y="12" width="6" height="28" rx="1"/>
+  </g>
+</svg>

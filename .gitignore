@@ -1,0 +1,49 @@
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build
+dist/
+build/
+*.egg-info/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project output
+projects/
+*.log
+
+# Temp
+tmp/
+temp/
+*.tmp
+
+# Media (large files)
+media/
+*.mp4
+*.mov
+*.wav
+*.mp3
+
+# Environment
+.env
+.env.local

@@ -1,0 +1,22 @@
+# Core GUI
+PySide6>=6.6
+
+# Audio/Video processing
+faster-whisper>=1.0
+ffmpeg-python>=0.2
+
+# Data & Config
+pydantic>=2.5
+pydantic-settings>=2.1
+python-dotenv>=1.0
+
+# LLM Integration
+ollama>=0.3
+requests>=2.31
+
+# CLI/Logging
+rich>=13.7
+tqdm>=4.66
+
+# Optional: GPU acceleration for Whisper
+# faster-whisper[cuda]>=1.0
