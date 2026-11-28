@@ -2,10 +2,6 @@
 
 > **Drag & drop an audio/video file → Get a precise shopping list of every asset (clips, images, logos, PNGs, SFX, music) you need to edit your video.**
 
-![AssetList Main Window](resources/screenshot-main.png)
-
-*Main window: drag & drop zone on the left, results tabs on the right with filterable asset list*
-
 ---
 
 ## 🎯 What It Does
@@ -79,12 +75,8 @@ python run.py
 2. (Optional) Click **⚙️ Settings** to change Whisper model, LLM, output folder, UI language
 3. Click **🔍 Analyze & Generate Asset List**
 4. Wait for completion (progress bar + log)
-5. Results in 3 tabs: **Asset List** (filterable table), **Markdown**, **Log**
+5. Results in 4 tabs: **🛒 Shopping List** (visual assets only, numbered), **Asset List** (full filterable table), **Markdown**, **Log**
 6. Click **📂 Open Output Folder** to see generated files
-
-![AssetList Asset List Tab](resources/screenshot-assets.png)
-
-*Asset List tab: filterable table by type, status, search; color-coded green/red/yellow*
 
 ### CLI (for automation)
 ```bash
@@ -138,10 +130,6 @@ projects/
 
 ### GUI Settings (⚙️ Settings)
 
-![AssetList Settings Dialog](resources/screenshot-settings.png)
-
-*Settings dialog with 3 tabs: Transcription, LLM Analysis, Output*
-
 | Section | Options |
 |---------|---------|
 | **Transcription** | Whisper Model (tiny→large-v3), Language, Device (cpu/cuda), Compute type |
@@ -161,9 +149,7 @@ OLLAMA_HOST=http://localhost:11434
 
 ## 🏗️ Architecture
 
-![AssetList Pipeline](resources/workflow-diagram.png)
-
-*Processing pipeline: Audio/Video → ffmpeg → Whisper → Segmentation → LLM Analysis → Media Index Sync → Export*
+Processing pipeline: Audio/Video → ffmpeg → Whisper → Segmentation → LLM Analysis → Media Index Sync → Export
 
 ```
 src/
