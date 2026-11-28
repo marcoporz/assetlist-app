@@ -172,90 +172,79 @@ class AssetListPipeline:
 
     VISUAL_TYPES = {"clip", "image", "logo", "screenshot", "text", "ui", "png"}
 
+    # Friendly type labels
+    TYPE_LABEL = {
+        "clip": "🎬 Video clip",
+        "image": "🖼️ Immagine/Photo",
+        "logo": "🏷️ Logo",
+        "screenshot": "📸 Screenshot",
+        "text": "📝 Testo/Card",
+        "ui": "🎨 Grafica/UI",
+        "png": "🖼️ PNG trasparente",
+    }
+
     def _export_markdown(self, project: AssetListProject, path: Path) -> None:
         lines = [
-            f"# Asset List: {project.project}",
-            f"**Source:** `{project.source}`  ",
-            f"**Duration:** {self._fmt_time(project.source_duration)} ({project.source_duration:.1f}s)  ",
-            f"**Language:** {project.language}  ",
-            f"**Created:** {project.created_at}  ",
-            f"**LLM Engine:** {self._value(project.config.llm_engine)}  ",
-            "",
-            "## 🛒 Shopping List (Visual assets to find/create)",
-            "",
-            "| ✅ | # | When | Type | What to find (exact search) | Why needed | Keywords | Sources |",
-            "|---|---|---|---|---|---|---|---|",
+            f"# 🛒 Shopping List — {project.project}",
+            f"",
+            f"**Video:** `{project.source}`  ",
+            f"**Durata:** {self._fmt_time(project.source_duration)}  ",
+            f"**Lingua:** {project.language}  ",
+            f"**Generato:** {project.created_at[:19].replace('T', ' ')}  ",
+            f"",
+            "---",
+            f"",
         ]
 
-        idx = 0
+        # Collect visual assets in order
+        visual_assets = []
         for segment in project.segments:
             for asset in segment.assets:
-                if self._value(asset.type) not in self.VISUAL_TYPES:
-                    continue
-                idx += 1
-                checkbox = "☑️" if self._value(asset.status) == AssetStatus.HAVE.value else "☐"
-                lines.append(
-                    f"| {checkbox} | {idx} | {self._fmt_time(asset.start)} | {self._value(asset.type)} "
-                    f"| {self._clean_cell(asset.description, 100)} | {self._clean_cell(asset.rationale, 120)} "
-                    f"| {self._clean_cell(', '.join(asset.keywords[:5]), 70)} "
-                    f"| {self._clean_cell(', '.join(asset.suggested_sources[:3]), 60)} |"
-                )
+                if self._value(asset.type) in self.VISUAL_TYPES:
+                    visual_assets.append((segment, asset))
 
-        lines.append("")
-        lines.append("---")
-        lines.append("")
+        # Simple numbered list - one line per asset
+        for idx, (segment, asset) in enumerate(visual_assets, 1):
+            checkbox = "✅" if self._value(asset.status) == AssetStatus.HAVE.value else "☐"
+            tipo = self.TYPE_LABEL.get(self._value(asset.type), self._value(asset.type))
+            when = self._fmt_time(asset.start)
+            desc = self._clean_cell(asset.description.lstrip("?¿"), 140)
+            why = self._clean_cell(asset.rationale, 160)
+            sources = ", ".join(asset.suggested_sources[:3]) if asset.suggested_sources else "—"
 
-        # Summary
-        lines.append("## Summary")
-        lines.append(f"- **Total visual assets:** {idx}")
-        have = sum(1 for a in project.all_assets() if self._value(a.type) in self.VISUAL_TYPES and self._value(a.status) == AssetStatus.HAVE.value)
-        need = sum(1 for a in project.all_assets() if self._value(a.type) in self.VISUAL_TYPES and self._value(a.status) == AssetStatus.NEED.value)
-        lines.append(f"- ✅ **Have:** {have}")
-        lines.append(f"- 🔴 **Need to find:** {need}")
-        lines.append("")
+            lines.append(f"## {idx}. {checkbox} **{when}** — {tipo}")
+            lines.append(f"")
+            lines.append(f"**Cosa cercare:** {desc}")
+            lines.append(f"")
+            lines.append(f"**Perché serve qui:** {why}")
+            lines.append(f"")
+            lines.append(f"**Parole chiave:** {', '.join(asset.keywords[:5]) if asset.keywords else '—'}")
+            lines.append(f"")
+            lines.append(f"**Dove trovarlo:** {sources}")
+            lines.append(f"")
+            lines.append(f"---")
+            lines.append(f"")
 
-        # By type breakdown
-        lines.append("## By Type")
+        # Summary at the end
+        total = len(visual_assets)
+        have = sum(1 for _, a in visual_assets if self._value(a.status) == AssetStatus.HAVE.value)
+        need = total - have
+
+        lines.append(f"## 📊 Riassunto")
+        lines.append(f"")
+        lines.append(f"- **Totale asset visivi:** {total}")
+        lines.append(f"- ✅ **Hai già:** {have}")
+        lines.append(f"- 🔴 **Da cercare:** {need}")
+        lines.append(f"")
+        lines.append(f"### Per tipo:")
         type_counts: dict[str, int] = {}
-        for asset in project.all_assets():
+        for _, asset in visual_assets:
             t = self._value(asset.type)
             if t in self.VISUAL_TYPES:
                 type_counts[t] = type_counts.get(t, 0) + 1
         for t, c in sorted(type_counts.items()):
-            lines.append(f"- {t}: {c}")
-        lines.append("")
-
-        # Detailed beat view (for reference)
-        lines.append("## Detailed Beat View (reference)")
-        lines.append("")
-        for segment in project.segments:
-            section = f" · {segment.section}" if segment.section else ""
-            lines.append(
-                f"### {self._fmt_time(segment.start)} – {self._fmt_time(segment.end)}"
-                f" · {segment.end - segment.start:.1f}s{section}"
-            )
-            lines.append("")
-            lines.append(f"> {self._clean_cell(segment.text)}")
-            lines.append("")
-            if segment.intent:
-                lines.append(f"**Intent:** {self._clean_cell(segment.intent)}  ")
-            if segment.mood:
-                lines.append(f"**Mood:** {segment.mood}  ")
-            lines.append("")
-            lines.append("| ✅ | Start | Layer | Type | Description | Why | Keywords | Sources |")
-            lines.append("|---|---|---|---|---|---|---|---|")
-            for asset in segment.assets:
-                if self._value(asset.type) not in self.VISUAL_TYPES:
-                    continue
-                checkbox = "☑️" if self._value(asset.status) == AssetStatus.HAVE.value else "☐"
-                lines.append(
-                    f"| {checkbox} | {self._fmt_time(asset.start)} | {asset.layer} "
-                    f"| {self._value(asset.type)} | {self._clean_cell(asset.description, 90)} "
-                    f"| {self._clean_cell(asset.rationale, 140)} "
-                    f"| {self._clean_cell(', '.join(asset.keywords[:4]), 60)} "
-                    f"| {self._clean_cell(', '.join(asset.suggested_sources[:3]), 60)} |"
-                )
-            lines.append("")
+            label = self.TYPE_LABEL.get(t, t)
+            lines.append(f"- {label}: {c}")
 
         path.write_text("\n".join(lines), encoding="utf-8")
 
