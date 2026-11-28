@@ -2,7 +2,13 @@
 
 > **Trascina un file audio/video → Ottieni una lista precisa di tutti gli asset (clip, immagini, loghi, PNG, SFX, music) che ti servono per montare il video.**
 
-![AssetList Screenshot](resources/screenshot.png)
+![AssetList Main Window](resources/screenshot-main.png)
+
+*Finestra principale: drag & drop zona sinistra, tab risultati a destra con lista asset filtratile*
+
+---
+
+## 🎯 Cosa fa
 
 ## 🎯 Cosa fa
 
@@ -64,6 +70,10 @@ choco install ffmpeg
 ## ▶️ Utilizzo
 
 ### GUI (consigliato)
+
+![AssetList Asset List Tab](resources/screenshot-assets.png)
+
+*Tab "Lista Asset": tabella con filtri per tipo, stato, ricerca; color coding verde/rosso/giallo*
 ```bash
 source .venv/bin/activate
 python run.py
@@ -122,6 +132,11 @@ projects/
 ## ⚙️ Configurazione
 
 ### Impostazioni GUI (⚙️ Impostazioni)
+
+![AssetList Settings Dialog](resources/screenshot-settings.png)
+
+*Dialog impostazioni con 3 tab: Trascrizione, LLM Analysis, Output*
+
 | Sezione | Opzioni |
 |---------|---------|
 | **Trascrizione** | Modello Whisper (tiny→large-v3), Lingua, Device (cpu/cuda), Compute type |
@@ -158,6 +173,10 @@ cd ../shorts-studio
 ```
 
 ## 🏗️ Architettura
+
+![AssetList Pipeline](resources/workflow-diagram.png)
+
+*Pipeline di elaborazione: Audio/Video → ffmpeg → Whisper → Segmentazione → LLM Analysis → Media Index Sync → Export*
 
 ```
 src/
